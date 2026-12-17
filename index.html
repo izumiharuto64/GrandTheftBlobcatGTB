@@ -1,0 +1,3129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GRAND THEFT BLOBCAT</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=M+PLUS+Rounded+1c:wght@700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+      background-color: #111827;
+      font-family: 'Noto Sans JP', sans-serif;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+    .gta-title {
+      font-family: 'Black Ops One', 'M PLUS Rounded 1c', sans-serif;
+      text-shadow: 4px 4px 0px #000000, -2px -2px 0px #000000, 2px -2px 0px #000000, -2px 2px 0px #000000, 0px 6px 15px rgba(0,0,0,0.8);
+      letter-spacing: 0.04em;
+    }
+    .gta-outline {
+      text-shadow: 2px 2px 0px #000, -1px -1px 0px #000, 1px -1px 0px #000, -1px 1px 0px #000;
+    }
+    .wasted-logo {
+      font-family: 'Black Ops One', 'Impact', sans-serif;
+      color: #ff0000;
+      letter-spacing: 0.04em;
+      line-height: 0.95;
+      -webkit-text-stroke: 2.5px #000000;
+      text-shadow:
+        0 0 0 #000000,
+        3px 3px 0 #000000,
+        -2px -2px 0 #000000,
+        2px -2px 0 #000000,
+        -2px 2px 0 #000000,
+        0 6px 18px rgba(0, 0, 0, 0.9);
+      filter: drop-shadow(0 0 1px rgba(140, 140, 140, 0.85));
+    }
+    @keyframes pulseStar {
+      0%, 100% { transform: scale(1); filter: brightness(1.1); }
+      50% { transform: scale(1.25); filter: brightness(1.5); }
+    }
+    .star-active {
+      animation: pulseStar 0.7s infinite ease-in-out;
+    }
+    @keyframes bannerPop {
+      0% { transform: translate(-50%, -20px) scale(0.9); opacity: 0; }
+      15% { transform: translate(-50%, 0px) scale(1.03); opacity: 1; }
+      85% { transform: translate(-50%, 0px) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -15px) scale(0.95); opacity: 0; }
+    }
+    .mission-banner {
+      animation: bannerPop 3.6s forwards ease-out;
+    }
+    .hud-compact {
+      background: rgba(15, 23, 42, 0.74);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .ui-hidden-fade {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: scale(0.97);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .ui-visible-fade {
+      opacity: 1;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+  </style>
+</head>
+<body class="relative w-full h-full bg-gray-950 text-white overflow-hidden">
+
+  <!-- メインゲームキャンバス -->
+  <canvas id="gameCanvas" class="w-full h-full cursor-crosshair"></canvas>
+
+  <!-- HUD オーバーレイ (プレイ中) -->
+  <div id="hudLayer" class="pointer-events-none fixed inset-0 z-10 hidden">
+
+    <!-- 非表示モード時にも画面左上に残る小型の「UI表示」復帰ボタン -->
+    <button
+      id="restoreUiBtn"
+      title="UIを表示 (Tab / H)"
+      class="pointer-events-auto fixed top-2.5 left-2.5 z-30 hidden items-center gap-1 px-2.5 py-1 rounded-lg hud-compact hover:bg-slate-800/90 text-[11px] font-black text-amber-300 shadow-md border border-amber-400/50 transition active:scale-95"
+    >
+      <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+      </svg>
+      <span>UI表示</span>
+    </button>
+
+    <!-- 切替可能な本体UIコンテナ -->
+    <div id="hudContent" class="ui-visible-fade fixed inset-0">
+      <!-- 左上: ステータス・UI切替・ミッション状況・近接プロンプト -->
+      <div class="absolute top-2.5 left-2.5 flex flex-col gap-1.5 max-w-[235px] sm:max-w-[275px]">
+        <div class="hud-compact rounded-lg px-2.5 py-1.5 shadow flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[9px] text-amber-300 font-bold tracking-wider leading-none">BLOB CITY</div>
+            <div id="locationLabel" class="text-xs font-black text-white truncate mt-0.5">ダウンタウン</div>
+          </div>
+          <div class="flex items-center gap-1 pointer-events-auto shrink-0">
+            <button id="styleToggleBtn" title="サングラス切替" class="px-1.5 py-1 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold transition flex items-center gap-0.5">
+              <svg class="w-3 h-3 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M2 8h20v3c0 2.2-1.8 4-4 4h-2c-1.9 0-3.5-1.3-3.9-3h-.2c-.4 1.7-2 3-3.9 3H6c-2.2 0-4-1.8-4-4V8z"/>
+              </svg>
+              <span id="styleToggleText">グラサン</span>
+            </button>
+            <button id="muteBtn" title="音声切替" class="p-1 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 transition">
+              <svg id="soundOnIcon" class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              </svg>
+              <svg id="soundOffIcon" class="w-3.5 h-3.5 text-rose-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+              </svg>
+            </button>
+            <button id="hideUiBtn" title="UIを隠す (Tab / H)" class="px-1.5 py-1 rounded bg-slate-800/90 hover:bg-rose-900/70 border border-slate-600 hover:border-rose-400/60 text-[10px] font-bold text-slate-200 transition flex items-center gap-0.5">
+              <svg class="w-3 h-3 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <span>UI隠す</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 進行中ミッションパネル -->
+        <div id="activeMissionBox" class="hud-compact rounded-lg px-2.5 py-1.5 border-l-2 border-amber-400 shadow hidden">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[9px] font-black uppercase tracking-wider text-amber-400">MISSION</span>
+            <span id="missionTimer" class="text-[10px] font-black text-rose-400"></span>
+          </div>
+          <div id="missionTitle" class="text-xs font-black text-white leading-tight mt-0.5"></div>
+          <div id="missionDesc" class="text-[10px] text-slate-300 leading-snug mt-0.5"></div>
+        </div>
+
+        <!-- 近接アクションプロンプト -->
+        <div id="actionPrompt" class="hud-compact rounded-lg px-2.5 py-1.5 border border-amber-400/70 bg-slate-900/90 shadow hidden">
+          <div class="flex items-center gap-1.5">
+            <span id="actionKeyBadge" class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-black text-[10px]">F</span>
+            <span id="actionPromptText" class="text-[11px] font-bold text-white leading-tight">車に乗り込む</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右上: GTAステータス (手配度・所持金・体力・アーマー・武器) -->
+      <div class="absolute top-2.5 right-2.5 flex flex-col items-end gap-1.5">
+        <div id="wantedContainer" class="hud-compact rounded-lg px-2 py-1 flex items-center gap-0.5 shadow"></div>
+
+        <div class="gta-outline text-lg sm:text-xl font-black text-emerald-400 tracking-tight px-0.5 leading-none">
+          $<span id="cashDisplay">500</span>
+        </div>
+
+        <div class="hud-compact rounded-lg p-2 w-32 sm:w-36 flex flex-col gap-1 shadow">
+          <div>
+            <div class="flex justify-between text-[9px] font-bold text-slate-300 leading-none mb-0.5">
+              <span>ARMOR</span>
+              <span id="armorText">50</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/80">
+              <div id="armorBar" class="h-full bg-sky-400 transition-all duration-150" style="width: 50%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[9px] font-bold text-slate-300 leading-none mb-0.5">
+              <span>HP</span>
+              <span id="hpText">100</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/80">
+              <div id="hpBar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 100%"></div>
+            </div>
+          </div>
+          <div id="vehicleHpWrap" class="hidden pt-1 border-t border-slate-700/80">
+            <div class="flex justify-between text-[9px] font-bold text-amber-300 leading-none mb-0.5">
+              <span id="vehicleNameText" class="truncate max-w-[78px]">スポーツカー</span>
+              <span id="vehicleHpText">100%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div id="vehicleHpBar" class="h-full bg-amber-400 transition-all duration-150" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 武器スロット (1〜5) -->
+        <div class="hud-compact rounded-lg p-1.5 flex flex-col items-end gap-1 shadow pointer-events-auto">
+          <div class="flex items-center gap-1">
+            <button data-weapon="0" class="weapon-slot px-1.5 py-0.5 rounded border text-[10px] font-black transition bg-slate-800 text-slate-300 border-slate-600">1</button>
+            <button data-weapon="1" class="weapon-slot px-1.5 py-0.5 rounded border text-[10px] font-black transition bg-slate-800 text-slate-300 border-slate-600">2</button>
+            <button data-weapon="2" class="weapon-slot px-1.5 py-0.5 rounded border text-[10px] font-black transition bg-amber-400 text-slate-950 border-amber-300">3</button>
+            <button data-weapon="3" class="weapon-slot px-1.5 py-0.5 rounded border text-[10px] font-black transition bg-slate-800 text-slate-300 border-slate-600">4</button>
+            <button data-weapon="4" class="weapon-slot px-1.5 py-0.5 rounded border text-[10px] font-black transition bg-slate-800 text-slate-300 border-slate-600">5</button>
+          </div>
+          <div class="flex items-center justify-between gap-2 w-full px-0.5 text-[10px] leading-tight">
+            <span id="weaponNameDisplay" class="font-bold text-amber-300 truncate max-w-[82px]">9mm ピストル</span>
+            <span id="weaponAmmoDisplay" class="font-black text-white shrink-0">∞</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 左下: ミニマップ -->
+      <div class="absolute bottom-2.5 left-2.5 flex flex-col gap-1">
+        <div class="relative rounded-xl overflow-hidden border-2 border-slate-700/90 shadow-lg bg-slate-900">
+          <canvas id="minimapCanvas" width="116" height="116" class="block"></canvas>
+          <div class="absolute bottom-0.5 right-1 text-[8px] font-black text-white/75 gta-outline">RADAR</div>
+        </div>
+        <div class="hud-compact rounded px-1.5 py-0.5 flex items-center gap-2 text-[9px] font-bold text-slate-300">
+          <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>JOB</span>
+          <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>店</span>
+          <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block"></span>警</span>
+        </div>
+      </div>
+
+      <!-- 右下: 操作ガイド (PC大画面) -->
+      <div class="hidden lg:flex absolute bottom-2.5 right-2.5 hud-compact rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300 flex-col gap-0.5 shadow leading-snug">
+        <div class="font-black text-amber-400 text-[9px]">CONTROLS</div>
+        <div><span class="text-white font-bold">WASD</span> 移動/運転 | <span class="text-white font-bold">左クリック</span> 攻撃</div>
+        <div><span class="text-white font-bold">F/Enter</span> 乗車/決定 | <span class="text-white font-bold">1-5</span> 武器</div>
+        <div><span class="text-white font-bold">Tab/H</span> UI表示切替 | <span class="text-white font-bold">H(車内)</span> 警笛</div>
+      </div>
+
+      <!-- スマホ・タブレット用タッチコントロール -->
+      <div id="mobileControls" class="lg:hidden fixed inset-x-2.5 bottom-2.5 z-20 flex justify-between items-end pointer-events-none">
+        <div id="joystickZone" class="w-24 h-24 rounded-full bg-slate-900/55 border border-white/25 relative pointer-events-auto touch-none ml-32">
+          <div id="joystickKnob" class="w-9 h-9 rounded-full bg-amber-400/90 border-2 border-slate-950 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 shadow"></div>
+        </div>
+        <div id="rightTouchCluster" class="flex items-end gap-2 pointer-events-auto">
+          <div class="flex flex-col gap-1.5">
+            <div class="flex gap-1.5 justify-end">
+              <button id="mobileActionBtn" class="w-11 h-11 rounded-xl bg-amber-400 text-slate-950 font-black text-[10px] shadow border border-slate-900 active:scale-95">乗車/決定</button>
+              <button id="mobileWeaponBtn" class="w-11 h-11 rounded-xl bg-slate-800/90 text-white font-black text-[10px] shadow border border-slate-600 active:scale-95">武器</button>
+            </div>
+            <button id="mobileFireBtn" class="w-24 h-11 rounded-xl bg-rose-600/90 text-white font-black text-xs shadow border border-rose-300/70 active:scale-95">攻撃/発砲</button>
+          </div>
+          <div id="aimJoystickZone" title="照準スティック" class="w-24 h-24 rounded-full bg-slate-900/55 border border-rose-400/45 relative touch-none">
+            <div id="aimJoystickKnob" class="w-9 h-9 rounded-full bg-rose-500/90 border-2 border-white absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 shadow"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中央上部: イベント通知バナー -->
+    <div id="bannerContainer" class="fixed top-12 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-none"></div>
+  </div>
+
+  <!-- ショップモーダル -->
+  <div id="shopModal" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <div>
+          <div class="text-xs font-black text-amber-400 tracking-wider">BLOB UNDERGROUND MARKET</div>
+          <h2 id="shopModalTitle" class="text-xl font-black text-white">闇武器屋 & ガレージ</h2>
+        </div>
+        <div class="text-right">
+          <div class="text-[11px] text-slate-400">所持金</div>
+          <div class="text-xl font-black text-emerald-400">$<span id="shopCashDisplay">500</span></div>
+        </div>
+      </div>
+
+      <div id="shopItemsList" class="flex flex-col gap-2.5 max-h-72 overflow-y-auto pr-1"></div>
+
+      <button id="closeShopBtn" class="mt-5 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-sm border border-slate-600 transition">
+        店を出る (ESC / F)
+      </button>
+    </div>
+  </div>
+
+  <!-- タイトル画面オーバーレイ -->
+  <div id="titleScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-slate-950/90 via-slate-900/85 to-amber-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-xl w-full bg-slate-900/90 border-2 border-amber-400/80 rounded-3xl p-6 sm:p-8 shadow-2xl text-center relative overflow-hidden">
+      <div class="flex justify-center mb-3">
+        <canvas id="titleLogoCanvas" width="220" height="110"></canvas>
+      </div>
+
+      <div class="text-xs font-black tracking-widest text-amber-400 mb-1">BLOB CITY CRIME ACTION</div>
+      <h1 class="gta-title text-4xl sm:text-5xl text-amber-400 mb-3 leading-tight">
+        GRAND THEFT<br/>BLOBCAT
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-300 mb-6 leading-relaxed">
+        もちもちのブロブキャットとなってブロブシティを駆け巡れ！<br/>
+        車の強奪、ギャング抗争、警察とのカーチェイス、ミッション攻略で街の頂点を目指そう。
+      </p>
+
+      <div class="grid grid-cols-2 gap-2.5 text-left bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 mb-6 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-1 rounded bg-slate-800 text-amber-400 font-black">WASD</span>
+          <span class="text-slate-300">移動 / 車の運転</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-1 rounded bg-slate-800 text-amber-400 font-black">左クリック</span>
+          <span class="text-slate-300">狙って攻撃・射撃</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-1 rounded bg-slate-800 text-amber-400 font-black">F / Enter</span>
+          <span class="text-slate-300">車の強奪・降車・購入</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-1 rounded bg-slate-800 text-amber-400 font-black">1 - 5</span>
+          <span class="text-slate-300">武器チェンジ</span>
+        </div>
+      </div>
+
+      <button id="startGameBtn" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-black text-lg tracking-wider shadow-xl shadow-amber-500/20 transform transition active:scale-95">
+        ゲームスタート
+      </button>
+    </div>
+  </div>
+
+  <!-- WASTED / ダウン画面 -->
+  <div id="wastedScreen" class="fixed inset-0 z-50 bg-rose-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="max-w-md w-full bg-slate-950/95 border-2 border-rose-500 rounded-3xl p-7 text-center shadow-2xl">
+      <h2 id="wastedTitle" class="wasted-logo text-6xl sm:text-7xl mb-3 select-none">wasted</h2>
+      <p id="wastedReason" class="text-sm text-slate-300 mb-5">ブロブ病院へ搬送されました（治療費 -$150）</p>
+
+      <div class="bg-slate-900 rounded-2xl p-4 mb-6 border border-slate-800 flex justify-around text-center">
+        <div>
+          <div class="text-xs text-slate-400">撃破数</div>
+          <div id="statKills" class="text-xl font-black text-amber-400">0</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">達成ミッション</div>
+          <div id="statMissions" class="text-xl font-black text-emerald-400">0</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">所持金</div>
+          <div id="statCash" class="text-xl font-black text-white">$0</div>
+        </div>
+      </div>
+
+      <button id="respawnBtn" class="w-full py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-black text-base shadow-lg transition active:scale-95">
+        病院からリスポーンする
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * GRAND THEFT BLOBCAT
+     * 黄色いBlob & Blobcatをモチーフにしたトップダウン2Dクライムアクションゲーム
+     */
+
+    // ==========================================
+    // 1. Web Audio API シンセサイザー音響システム
+    // ==========================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.sirenTimer = 0;
+        this.sirenHigh = true;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideFreq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideFreq), now + duration);
+          }
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {}
+      }
+
+      playNoise(duration, vol = 0.25, filterFreq = 1000) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const bufferSize = this.ctx.sampleRate * duration;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(filterFreq, now);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start(now);
+        } catch (e) {}
+      }
+
+      playShoot(weaponIndex) {
+        if (weaponIndex === 0) {
+          this.playTone(220, 'sine', 0.09, 0.14, 110);
+        } else if (weaponIndex === 1) {
+          this.playTone(260, 'triangle', 0.12, 0.18, 90);
+        } else if (weaponIndex === 2) {
+          this.playNoise(0.11, 0.22, 2400);
+          this.playTone(420, 'sawtooth', 0.08, 0.12, 110);
+        } else if (weaponIndex === 3) {
+          this.playNoise(0.07, 0.18, 3000);
+          this.playTone(540, 'square', 0.05, 0.09, 160);
+        } else if (weaponIndex === 4) {
+          this.playNoise(0.35, 0.25, 900);
+          this.playTone(180, 'sawtooth', 0.3, 0.16, 65);
+        }
+      }
+
+      playExplosion() {
+        this.playNoise(0.65, 0.45, 550);
+        this.playTone(110, 'sawtooth', 0.55, 0.35, 28);
+      }
+
+      playCash() {
+        this.playTone(880, 'sine', 0.09, 0.14);
+        setTimeout(() => this.playTone(1320, 'sine', 0.16, 0.16), 70);
+      }
+
+      playHorn() {
+        this.playTone(340, 'sawtooth', 0.25, 0.14);
+        this.playTone(425, 'sawtooth', 0.25, 0.12);
+      }
+
+      playHit() {
+        this.playTone(160, 'square', 0.08, 0.12, 70);
+      }
+
+      updateSiren(dt, wantedLevel) {
+        if (wantedLevel <= 0 || this.muted || !this.ctx) return;
+        this.sirenTimer -= dt;
+        if (this.sirenTimer <= 0) {
+          this.sirenTimer = 0.42;
+          this.sirenHigh = !this.sirenHigh;
+          this.playTone(this.sirenHigh ? 780 : 580, 'sine', 0.38, 0.055);
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // ==========================================
+    // 2. マップ・都市レイアウト定義
+    // ==========================================
+    const WORLD_SIZE = 3200;
+    const BLOCK_SIZE = 640;
+    const ROAD_WIDTH = 150;
+
+    const MAP_SPOTS = [
+      {
+        id: 'hospital',
+        name: 'ブロブ中央病院',
+        type: 'hospital',
+        x: 640 + 210,
+        y: 640 + 210,
+        radius: 42,
+        color: '#ef4444',
+        label: '病院'
+      },
+      {
+        id: 'gunshop_north',
+        name: 'アミュネーション・ブロブ北店',
+        type: 'shop',
+        x: 1280 + 210,
+        y: 640 + 210,
+        radius: 40,
+        color: '#10b981',
+        label: '武器屋'
+      },
+      {
+        id: 'paynspray',
+        name: 'ペイント＆スプレー (手配度解除)',
+        type: 'garage',
+        x: 1920 + 210,
+        y: 1280 + 210,
+        radius: 55,
+        color: '#38bdf8',
+        label: '塗装屋'
+      },
+      {
+        id: 'gunshop_south',
+        name: '港湾ブラックマーケット',
+        type: 'shop',
+        x: 1280 + 210,
+        y: 1920 + 210,
+        radius: 40,
+        color: '#10b981',
+        label: '闇市場'
+      }
+    ];
+
+    const buildings = [];
+    const parks = [];
+
+    function generateCityLayout() {
+      buildings.length = 0;
+      parks.length = 0;
+
+      const palette = [
+        { wall: '#334155', roof: '#475569', accent: '#64748b' },
+        { wall: '#3f3f46', roof: '#52525b', accent: '#71717a' },
+        { wall: '#1e293b', roof: '#334155', accent: '#0ea5e9' },
+        { wall: '#422006', roof: '#713f12', accent: '#eab308' },
+        { wall: '#312e81', roof: '#3730a3', accent: '#818cf8' }
+      ];
+
+      for (let gx = 0; gx < 4; gx++) {
+        for (let gy = 0; gy < 4; gy++) {
+          const blockLeft = gx * BLOCK_SIZE + ROAD_WIDTH / 2 + 24;
+          const blockTop = gy * BLOCK_SIZE + ROAD_WIDTH / 2 + 24;
+          const blockW = BLOCK_SIZE - ROAD_WIDTH - 48;
+          const blockH = BLOCK_SIZE - ROAD_WIDTH - 48;
+
+          if (gx === 1 && gy === 1) {
+            parks.push({
+              x: blockLeft,
+              y: blockTop,
+              w: blockW,
+              h: blockH,
+              name: 'ブロブ中央公園'
+            });
+            continue;
+          }
+
+          const style = palette[(gx * 3 + gy * 2) % palette.length];
+          const gap = 28;
+          const subW = (blockW - gap) / 2;
+          const subH = (blockH - gap) / 2;
+
+          buildings.push({
+            x: blockLeft,
+            y: blockTop,
+            w: subW,
+            h: subH,
+            ...style
+          });
+
+          buildings.push({
+            x: blockLeft + subW + gap,
+            y: blockTop,
+            w: subW,
+            h: subH * 0.85,
+            ...palette[(gx + gy + 1) % palette.length]
+          });
+
+          buildings.push({
+            x: blockLeft,
+            y: blockTop + subH + gap,
+            w: subW * 0.9,
+            h: subH,
+            ...palette[(gx + gy + 2) % palette.length]
+          });
+        }
+      }
+    }
+
+    // ==========================================
+    // 3. 武器データ定義 (0: 武器なし/素手 〜 4: ロケラン)
+    // ==========================================
+    const WEAPONS = [
+      {
+        id: 0,
+        name: '武器なし（素手）',
+        shortName: '素手',
+        unarmed: true,
+        damage: 24,
+        cooldown: 0.28,
+        range: 46,
+        auto: false,
+        infinite: true,
+        ammo: Infinity,
+        maxAmmo: Infinity,
+        spread: 0,
+        speed: 0
+      },
+      {
+        id: 1,
+        name: 'ネコパンチ / バット',
+        shortName: '近接',
+        damage: 45,
+        cooldown: 0.35,
+        range: 58,
+        auto: false,
+        infinite: true,
+        ammo: Infinity,
+        maxAmmo: Infinity,
+        spread: 0,
+        speed: 0
+      },
+      {
+        id: 2,
+        name: '9mm ピストル',
+        shortName: 'ハンドガン',
+        damage: 30,
+        cooldown: 0.26,
+        range: 620,
+        auto: false,
+        infinite: true,
+        ammo: Infinity,
+        maxAmmo: Infinity,
+        spread: 0.05,
+        speed: 920
+      },
+      {
+        id: 3,
+        name: 'マイクロ SMG',
+        shortName: 'SMG',
+        damage: 20,
+        cooldown: 0.09,
+        range: 540,
+        auto: true,
+        infinite: false,
+        ammo: 120,
+        maxAmmo: 400,
+        spread: 0.13,
+        speed: 980
+      },
+      {
+        id: 4,
+        name: 'RPG ロケットランチャー',
+        shortName: 'ロケラン',
+        damage: 180,
+        cooldown: 0.95,
+        range: 750,
+        auto: false,
+        infinite: false,
+        ammo: 6,
+        maxAmmo: 25,
+        spread: 0.02,
+        speed: 620,
+        explosive: true
+      }
+    ];
+
+    // ==========================================
+    // 4. ゲーム状態管理
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const minimapCanvas = document.getElementById('minimapCanvas');
+    const minimapCtx = minimapCanvas.getContext('2d');
+
+    const state = {
+      mode: 'title',
+      time: 0,
+      cash: 500,
+      kills: 0,
+      missionsCompleted: 0,
+      wantedLevel: 0,
+      wantedDecayTimer: 0,
+      camera: { x: 960, y: 960, shake: 0, zoom: 1 },
+      player: {
+        x: 960,
+        y: 960,
+        vx: 0,
+        vy: 0,
+        radius: 22,
+        angle: 0,
+        hp: 100,
+        maxHp: 100,
+        armor: 50,
+        maxArmor: 100,
+        weaponIndex: 2,
+        attackCooldown: 0,
+        meleeSwingTimer: 0,
+        walkCycle: 0,
+        inVehicle: null,
+        sunglasses: true,
+        invulnTimer: 0
+      },
+      uiHidden: false,
+      keys: {},
+      mouse: { x: 0, y: 0, worldX: 0, worldY: 0, down: false, moved: false },
+      aimAngle: 0,
+      aimSlide: { active: false, pointerId: null, lastX: 0, lastY: 0 },
+      aimStick: { active: false, pointerId: null, dx: 0, dy: 0 },
+      joystick: { active: false, pointerId: null, dx: 0, dy: 0 },
+      npcs: [],
+      vehicles: [],
+      bullets: [],
+      particles: [],
+      pickups: [],
+      tireMarks: [],
+      mission: null,
+      missionMarker: null,
+      nearbyInteractable: null
+    };
+
+    // ==========================================
+    // 5. Blob & Blobcat プロシージャル描画関数
+    // ==========================================
+    function drawBlobCharacter(c, opts) {
+      const {
+        x, y, radius = 22, angle = 0,
+        isCat = false,
+        bodyColor = '#FFC107',
+        outlineColor = '#212121',
+        whiskerColor = '#212121',
+        sunglasses = false,
+        hatType = null,
+        walkCycle = 0,
+        weaponIndex = -1,
+        meleeTimer = 0
+      } = opts;
+
+      c.save();
+      c.translate(x, y);
+
+      c.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      c.beginPath();
+      c.ellipse(0, radius * 0.72, radius * 0.92, radius * 0.42, 0, 0, Math.PI * 2);
+      c.fill();
+
+      const squishX = 1 + Math.sin(walkCycle * 10) * 0.07;
+      const squishY = 1 - Math.sin(walkCycle * 10) * 0.07;
+      const bounceY = -Math.abs(Math.sin(walkCycle * 5)) * 3.5;
+
+      c.translate(0, bounceY);
+      c.scale(squishX, squishY);
+
+      if (weaponIndex >= 0) {
+        c.save();
+        c.rotate(angle);
+        if (weaponIndex === 0) {
+          if (meleeTimer > 0) {
+            const punchDist = Math.sin((meleeTimer / 0.25) * Math.PI) * 10;
+            c.fillStyle = bodyColor;
+            c.strokeStyle = outlineColor;
+            c.lineWidth = 2;
+            c.beginPath();
+            c.arc(radius * 0.72 + punchDist, 0, 5.5, 0, Math.PI * 2);
+            c.fill();
+            c.stroke();
+          }
+        } else if (weaponIndex === 1) {
+          const swingOffset = meleeTimer > 0 ? Math.sin((meleeTimer / 0.25) * Math.PI) * 1.4 : 0;
+          c.rotate(-0.5 + swingOffset);
+          c.fillStyle = '#d97706';
+          c.strokeStyle = '#1e293b';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.roundRect(radius * 0.6, -4, 24, 8, 4);
+          c.fill();
+          c.stroke();
+        } else if (weaponIndex === 2) {
+          c.fillStyle = '#1e293b';
+          c.fillRect(radius * 0.65, -3.5, 16, 7);
+          c.fillStyle = '#64748b';
+          c.fillRect(radius * 0.65 + 2, -2.5, 11, 3);
+        } else if (weaponIndex === 3) {
+          c.fillStyle = '#0f172a';
+          c.fillRect(radius * 0.55, -4.5, 22, 9);
+          c.fillStyle = '#475569';
+          c.fillRect(radius * 0.55 + 8, 3, 5, 7);
+        } else if (weaponIndex === 4) {
+          c.fillStyle = '#365314';
+          c.strokeStyle = '#1a2e05';
+          c.lineWidth = 2;
+          c.fillRect(radius * 0.2, -6, 32, 12);
+          c.strokeRect(radius * 0.2, -6, 32, 12);
+          c.fillStyle = '#ef4444';
+          c.beginPath();
+          c.arc(radius * 0.2 + 33, 0, 5, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+      }
+
+      const lookX = Math.cos(angle) * (radius * 0.18);
+      const lookY = Math.sin(angle) * (radius * 0.14);
+
+      c.fillStyle = bodyColor;
+      c.strokeStyle = outlineColor;
+      c.lineWidth = isCat ? 2.2 : 3.2;
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+
+      c.beginPath();
+      if (isCat) {
+        const r = radius;
+        c.moveTo(-r * 0.92, r * 0.45);
+        c.quadraticCurveTo(-r * 0.98, -r * 0.15, -r * 0.78, -r * 0.52);
+        c.quadraticCurveTo(-r * 0.76, -r * 1.08, -r * 0.56, -r * 1.02);
+        c.quadraticCurveTo(-r * 0.35, -r * 0.92, -r * 0.24, -r * 0.82);
+        c.quadraticCurveTo(0, -r * 0.90, r * 0.24, -r * 0.82);
+        c.quadraticCurveTo(r * 0.35, -r * 0.92, r * 0.56, -r * 1.02);
+        c.quadraticCurveTo(r * 0.76, -r * 1.08, r * 0.78, -r * 0.52);
+        c.quadraticCurveTo(r * 0.98, -r * 0.15, r * 0.92, r * 0.45);
+        c.quadraticCurveTo(r * 0.88, r * 0.82, 0, r * 0.82);
+        c.quadraticCurveTo(-r * 0.88, r * 0.82, -r * 0.92, r * 0.45);
+      } else {
+        const r = radius;
+        c.moveTo(-r * 0.94, r * 0.42);
+        c.bezierCurveTo(-r * 1.02, -r * 0.35, -r * 0.65, -r * 0.88, 0, -r * 0.88);
+        c.bezierCurveTo(r * 0.65, -r * 0.88, r * 1.02, -r * 0.35, r * 0.94, r * 0.42);
+        c.quadraticCurveTo(r * 0.86, r * 0.82, 0, r * 0.82);
+        c.quadraticCurveTo(-r * 0.86, r * 0.82, -r * 0.94, r * 0.42);
+      }
+      c.closePath();
+      c.fill();
+      if (!isCat || outlineColor !== 'none') {
+        c.stroke();
+      }
+
+      const faceX = lookX;
+      const faceY = lookY + radius * 0.04;
+
+      if (sunglasses) {
+        c.fillStyle = '#111827';
+        c.strokeStyle = '#000000';
+        c.lineWidth = 1.8;
+        c.beginPath();
+        c.roundRect(faceX - radius * 0.56, faceY - radius * 0.28, radius * 0.48, radius * 0.32, 4);
+        c.fill();
+        c.stroke();
+        c.beginPath();
+        c.roundRect(faceX + radius * 0.08, faceY - radius * 0.28, radius * 0.48, radius * 0.32, 4);
+        c.fill();
+        c.stroke();
+        c.beginPath();
+        c.moveTo(faceX - radius * 0.08, faceY - radius * 0.18);
+        c.lineTo(faceX + radius * 0.08, faceY - radius * 0.18);
+        c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.45)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(faceX - radius * 0.46, faceY - radius * 0.2);
+        c.lineTo(faceX - radius * 0.32, faceY - radius * 0.05);
+        c.moveTo(faceX + radius * 0.18, faceY - radius * 0.2);
+        c.lineTo(faceX + radius * 0.32, faceY - radius * 0.05);
+        c.stroke();
+      } else {
+        c.fillStyle = '#212121';
+        c.beginPath();
+        c.ellipse(faceX - radius * 0.34, faceY - radius * 0.14, radius * 0.13, radius * 0.18, -0.1, 0, Math.PI * 2);
+        c.fill();
+
+        c.beginPath();
+        c.ellipse(faceX + radius * 0.34, faceY - radius * 0.14, radius * 0.13, radius * 0.18, 0.1, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      c.strokeStyle = '#212121';
+      c.lineWidth = isCat ? 2.5 : 2.3;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      const mw = isCat ? radius * 0.24 : radius * 0.19;
+      const mh = isCat ? radius * 0.16 : radius * 0.11;
+      const my = faceY + radius * 0.12;
+      c.beginPath();
+      c.moveTo(faceX - mw, my - mh * 0.35);
+      c.lineTo(faceX - mw * 0.48, my + mh * 0.65);
+      c.lineTo(faceX, my - mh * 0.15);
+      c.lineTo(faceX + mw * 0.48, my + mh * 0.65);
+      c.lineTo(faceX + mw, my - mh * 0.35);
+      c.stroke();
+
+      if (isCat) {
+        c.strokeStyle = whiskerColor;
+        c.lineWidth = 2.4;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(faceX - radius * 0.56, faceY + radius * 0.04);
+        c.lineTo(faceX - radius * 1.12, faceY - radius * 0.14);
+        c.moveTo(faceX - radius * 0.56, faceY + radius * 0.18);
+        c.lineTo(faceX - radius * 1.10, faceY + radius * 0.12);
+        c.moveTo(faceX + radius * 0.56, faceY + radius * 0.04);
+        c.lineTo(faceX + radius * 1.12, faceY - radius * 0.14);
+        c.moveTo(faceX + radius * 0.56, faceY + radius * 0.18);
+        c.lineTo(faceX + radius * 1.10, faceY + radius * 0.12);
+        c.stroke();
+      }
+
+      if (hatType === 'police') {
+        c.fillStyle = '#1e3a8a';
+        c.strokeStyle = '#0f172a';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.ellipse(0, -radius * 0.78, radius * 0.68, radius * 0.28, 0, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#facc15';
+        c.beginPath();
+        c.arc(faceX * 0.5, -radius * 0.76, 3.5, 0, Math.PI * 2);
+        c.fill();
+      } else if (hatType === 'gang') {
+        c.strokeStyle = '#dc2626';
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(-radius * 0.76, -radius * 0.42);
+        c.quadraticCurveTo(0, -radius * 0.52, radius * 0.76, -radius * 0.42);
+        c.stroke();
+      }
+
+      c.restore();
+    }
+
+    function renderTitlePreview() {
+      const tCanvas = document.getElementById('titleLogoCanvas');
+      if (!tCanvas) return;
+      const tCtx = tCanvas.getContext('2d');
+      tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
+
+      drawBlobCharacter(tCtx, {
+        x: 52, y: 62, radius: 26, angle: 0.2,
+        isCat: false, bodyColor: '#FFC107', outlineColor: '#212121'
+      });
+
+      drawBlobCharacter(tCtx, {
+        x: 112, y: 58, radius: 31, angle: -0.15,
+        isCat: true, bodyColor: '#FFCA28', outlineColor: '#212121',
+        whiskerColor: '#212121', sunglasses: true, weaponIndex: 2
+      });
+
+      drawBlobCharacter(tCtx, {
+        x: 172, y: 62, radius: 26, angle: Math.PI - 0.2,
+        isCat: false, bodyColor: '#3b82f6', outlineColor: '#1e293b',
+        hatType: 'police', weaponIndex: 1
+      });
+    }
+
+    // ==========================================
+    // 6. 車両・NPC・ワールド初期化
+    // ==========================================
+    const CAR_TYPES = [
+      { name: 'ブロブ・スポーツGT', color: '#ef4444', accent: '#ffffff', w: 68, h: 36, maxSpeed: 540, accel: 480, turn: 3.4, hp: 140 },
+      { name: 'イエロー・タクシー', color: '#facc15', accent: '#111827', w: 66, h: 36, maxSpeed: 440, accel: 380, turn: 3.0, hp: 160 },
+      { name: 'ストリート・セダン', color: '#e2e8f0', accent: '#64748b', w: 66, h: 35, maxSpeed: 430, accel: 360, turn: 3.0, hp: 150 },
+      { name: 'マッスル・クーペ', color: '#8b5cf6', accent: '#f59e0b', w: 70, h: 37, maxSpeed: 510, accel: 460, turn: 3.1, hp: 175 },
+      { name: 'LSPD パトカー', color: '#1e293b', accent: '#ffffff', w: 68, h: 36, maxSpeed: 525, accel: 470, turn: 3.3, hp: 180, isPolice: true }
+    ];
+
+    function spawnVehicle(x, y, angle, typeIndex = null, isPolice = false) {
+      let spec;
+      if (isPolice) {
+        spec = CAR_TYPES[4];
+      } else if (typeIndex !== null) {
+        spec = CAR_TYPES[typeIndex];
+      } else {
+        spec = CAR_TYPES[Math.floor(Math.random() * 4)];
+      }
+
+      state.vehicles.push({
+        id: Math.random().toString(36).slice(2),
+        name: spec.name,
+        color: spec.color,
+        accent: spec.accent,
+        w: spec.w,
+        h: spec.h,
+        x, y,
+        vx: 0,
+        vy: 0,
+        speed: 0,
+        angle,
+        maxSpeed: spec.maxSpeed,
+        accel: spec.accel,
+        turnRate: spec.turn,
+        hp: spec.hp,
+        maxHp: spec.hp,
+        isPolice: !!spec.isPolice,
+        driver: isPolice ? 'police' : null,
+        sirenPhase: Math.random() * 10
+      });
+    }
+
+    function spawnNPC(x, y, role = 'citizen') {
+      let bodyColor = '#FFC107';
+      let hatType = null;
+      let hp = 50;
+      let weapon = -1;
+      let isCat = false;
+      let sunglasses = false;
+
+      if (role === 'gang') {
+        bodyColor = '#a855f7';
+        hatType = 'gang';
+        hp = 85;
+        weapon = Math.random() < 0.5 ? 1 : 2;
+      } else if (role === 'police') {
+        bodyColor = '#3b82f6';
+        hatType = 'police';
+        hp = 95;
+        weapon = 1;
+      } else if (role === 'blobcat') {
+        const catColors = ['#FFCA28', '#FBBF24', '#F59E0B', '#FDE047'];
+        bodyColor = catColors[Math.floor(Math.random() * catColors.length)];
+        isCat = true;
+        sunglasses = Math.random() < 0.35;
+        hp = 60;
+      } else {
+        const citizenColors = ['#FFC107', '#FFCA28', '#FBBF24', '#FDE047'];
+        bodyColor = citizenColors[Math.floor(Math.random() * citizenColors.length)];
+      }
+
+      state.npcs.push({
+        id: Math.random().toString(36).slice(2),
+        role,
+        isCat,
+        sunglasses,
+        x, y,
+        vx: 0, vy: 0,
+        radius: 20,
+        angle: Math.random() * Math.PI * 2,
+        hp,
+        maxHp: hp,
+        bodyColor,
+        hatType,
+        weapon,
+        walkCycle: Math.random() * 10,
+        aiTimer: Math.random() * 2,
+        attackCooldown: 0,
+        fleeing: false
+      });
+    }
+
+    function initWorldEntities() {
+      state.npcs = [];
+      state.vehicles = [];
+      state.bullets = [];
+      state.particles = [];
+      state.pickups = [];
+      state.tireMarks = [];
+
+      const startX = state.player.x;
+      const startY = state.player.y;
+      const minGangSpawnDist = 650;
+
+      for (let i = 0; i < 68; i++) {
+        let role = 'citizen';
+        if (i < 16) role = 'gang';
+        else if (i < 34) role = 'blobcat';
+
+        let pos = getRandomWalkablePosition();
+
+        if (role === 'gang') {
+          for (let attempt = 0; attempt < 25; attempt++) {
+            const candidate = getRandomWalkablePosition();
+            if (Math.hypot(candidate.x - startX, candidate.y - startY) >= minGangSpawnDist) {
+              pos = candidate;
+              break;
+            }
+          }
+        }
+        spawnNPC(pos.x, pos.y, role);
+      }
+
+      for (let i = 0; i < 26; i++) {
+        const roadIdx = 1 + (i % 4);
+        const isHorizontal = i % 2 === 0;
+        const laneOffset = (i % 3 - 1) * 32;
+        const alongPos = 220 + ((i * 373) % (WORLD_SIZE - 440));
+        const vx = isHorizontal ? alongPos : roadIdx * BLOCK_SIZE + laneOffset;
+        const vy = isHorizontal ? roadIdx * BLOCK_SIZE + laneOffset : alongPos;
+        const vAngle = isHorizontal ? (i % 4 === 0 ? 0 : Math.PI) : (i % 4 === 1 ? Math.PI / 2 : -Math.PI / 2);
+
+        if (!collidesWithBuilding(vx, vy, 34)) {
+          spawnVehicle(vx, vy, vAngle, i % 4, false);
+        } else {
+          const fallback = getRandomWalkablePosition();
+          spawnVehicle(fallback.x, fallback.y, Math.random() * Math.PI * 2, i % 4, false);
+        }
+      }
+
+      createNewMissionMarker(true);
+    }
+
+    function getRandomWalkablePosition() {
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const x = 220 + Math.random() * (WORLD_SIZE - 440);
+        const y = 220 + Math.random() * (WORLD_SIZE - 440);
+        if (!collidesWithBuilding(x, y, 28)) {
+          return { x, y };
+        }
+      }
+      return { x: 960, y: 960 };
+    }
+
+    function collidesWithBuilding(x, y, radius) {
+      if (x < 90 + radius || x > WORLD_SIZE - 90 - radius || y < 90 + radius || y > WORLD_SIZE - 90 - radius) {
+        return true;
+      }
+      for (const b of buildings) {
+        const closestX = Math.max(b.x, Math.min(x, b.x + b.w));
+        const closestY = Math.max(b.y, Math.min(y, b.y + b.h));
+        const dx = x - closestX;
+        const dy = y - closestY;
+        if (dx * dx + dy * dy < radius * radius) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // ==========================================
+    // 7. ミッション＆ショップシステム
+    // ==========================================
+    const MISSION_TEMPLATES = [
+      {
+        type: 'cash_run',
+        title: '裏取引の現金回収',
+        desc: '街中に散らばる3つのアタッシュケースを回収しろ！',
+        reward: 450,
+        timeLimit: 75
+      },
+      {
+        type: 'gang_wipe',
+        title: 'ライバルギャング撃退',
+        desc: '指定エリアのパープル・ギャングBlobを5体倒せ！',
+        reward: 600,
+        timeLimit: 90
+      },
+      {
+        type: 'getaway',
+        title: '高速デリバリー走破',
+        desc: '制限時間内に港湾のチェックポイントへ到達しろ！',
+        reward: 500,
+        timeLimit: 45
+      }
+    ];
+
+    function createNewMissionMarker(nearStart = false) {
+      let pos = getRandomWalkablePosition();
+      if (nearStart) {
+        const candidateX = state.player.x + 160;
+        const candidateY = state.player.y - 80;
+        if (!collidesWithBuilding(candidateX, candidateY, 36)) {
+          pos = { x: candidateX, y: candidateY };
+        }
+      }
+      const tpl = MISSION_TEMPLATES[Math.floor(Math.random() * MISSION_TEMPLATES.length)];
+      state.missionMarker = {
+        x: pos.x,
+        y: pos.y,
+        template: tpl
+      };
+    }
+
+    function startMission(tpl) {
+      state.missionMarker = null;
+      const m = {
+        ...tpl,
+        timer: tpl.timeLimit,
+        targets: [],
+        progress: 0,
+        goal: 1
+      };
+
+      if (tpl.type === 'cash_run') {
+        m.goal = 3;
+        for (let i = 0; i < 3; i++) {
+          const p = getRandomWalkablePosition();
+          m.targets.push({ x: p.x, y: p.y, collected: false });
+        }
+      } else if (tpl.type === 'gang_wipe') {
+        m.goal = 5;
+        const center = getRandomWalkablePosition();
+        for (let i = 0; i < 5; i++) {
+          const gx = center.x + (Math.random() - 0.5) * 260;
+          const gy = center.y + (Math.random() - 0.5) * 260;
+          const safePos = collidesWithBuilding(gx, gy, 24) ? center : { x: gx, y: gy };
+          spawnNPC(safePos.x, safePos.y, 'gang');
+          const spawned = state.npcs[state.npcs.length - 1];
+          spawned.isMissionTarget = true;
+        }
+      } else if (tpl.type === 'getaway') {
+        m.goal = 1;
+        const dest = { x: 2560, y: 2560 };
+        m.targets.push({ x: dest.x, y: dest.y, collected: false });
+      }
+
+      state.mission = m;
+      document.getElementById('activeMissionBox').classList.remove('hidden');
+      document.getElementById('missionTitle').textContent = m.title;
+      document.getElementById('missionDesc').textContent = `${m.desc} (0/${m.goal})`;
+      document.getElementById('missionTimer').textContent = `残り ${m.timer}秒`;
+      showBanner(`ミッション開始: ${m.title}`, 'amber');
+      updateHUD();
+    }
+
+    function completeMission() {
+      if (!state.mission) return;
+      const reward = state.mission.reward;
+      state.cash += reward;
+      state.missionsCompleted += 1;
+      sound.playCash();
+      showBanner(`ミッション完了！ 報酬 +$${reward}`, 'emerald');
+      state.mission = null;
+      document.getElementById('activeMissionBox').classList.add('hidden');
+      createNewMissionMarker();
+      updateHUD();
+    }
+
+    function failMission(reason = '時間切れ！') {
+      if (!state.mission) return;
+      showBanner(`ミッション失敗: ${reason}`, 'rose');
+      state.mission = null;
+      document.getElementById('activeMissionBox').classList.add('hidden');
+      createNewMissionMarker();
+      updateHUD();
+    }
+
+    const SHOP_ITEMS = [
+      { id: 'heal', name: '救急パック (ライフ全回復)', price: 100, desc: '体力を100%まで回復します' },
+      { id: 'armor', name: '重装ボディアーマー', price: 200, desc: 'アーマーをMAX(100)まで装備します' },
+      { id: 'smg', name: 'マイクロSMG + 弾薬200発', price: 250, desc: '連射力の高いサブマシンガン弾薬' },
+      { id: 'rpg', name: 'RPGロケットランチャー + 5発', price: 500, desc: '車両も一撃で吹き飛ばす重火器' },
+      { id: 'bribe', name: '警察への賄賂 (手配度ゼロ)', price: 300, desc: '現在の手配度★をすべて解除します' }
+    ];
+
+    function openShopModal(title = '闇武器屋 & ガレージ') {
+      state.mode = 'shop';
+      state.mouse.down = false;
+      document.getElementById('shopModalTitle').textContent = title;
+      renderShopItems();
+      const modal = document.getElementById('shopModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeShopModal() {
+      state.mode = 'playing';
+      const modal = document.getElementById('shopModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderShopItems() {
+      document.getElementById('shopCashDisplay').textContent = state.cash;
+      const list = document.getElementById('shopItemsList');
+      list.innerHTML = '';
+
+      SHOP_ITEMS.forEach(item => {
+        const canAfford = state.cash >= item.price;
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-slate-800/90 border border-slate-700 rounded-xl p-3';
+        row.innerHTML = `
+          <div class="pr-2">
+            <div class="text-sm font-black text-white">${item.name}</div>
+            <div class="text-xs text-slate-400">${item.desc}</div>
+          </div>
+          <button class="px-3 py-2 rounded-lg font-black text-xs shrink-0 transition ${
+            canAfford
+              ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 active:scale-95'
+              : 'bg-slate-700 text-slate-500 cursor-not-allowed'
+          }">
+            $${item.price}
+          </button>
+        `;
+        const btn = row.querySelector('button');
+        if (canAfford) {
+          btn.addEventListener('click', () => buyShopItem(item));
+        }
+        list.appendChild(row);
+      });
+    }
+
+    function buyShopItem(item) {
+      if (state.cash < item.price) return;
+      state.cash -= item.price;
+      sound.playCash();
+
+      const p = state.player;
+      if (item.id === 'heal') {
+        p.hp = p.maxHp;
+      } else if (item.id === 'armor') {
+        p.armor = p.maxArmor;
+      } else if (item.id === 'smg') {
+        WEAPONS[3].ammo = Math.min(WEAPONS[3].maxAmmo, WEAPONS[3].ammo + 200);
+        selectWeapon(3);
+      } else if (item.id === 'rpg') {
+        WEAPONS[4].ammo = Math.min(WEAPONS[4].maxAmmo, WEAPONS[4].ammo + 5);
+        selectWeapon(4);
+      } else if (item.id === 'bribe') {
+        state.wantedLevel = 0;
+      }
+
+      showBanner(`${item.name} を購入しました！`, 'emerald');
+      renderShopItems();
+      updateHUD();
+    }
+
+    // ==========================================
+    // 8. 戦闘・手配度・車両インタラクション
+    // ==========================================
+    function isPlayerUnarmedAndPassive() {
+      const p = state.player;
+      const w = WEAPONS[p.weaponIndex];
+      const isAttacking = state.mouse.down || p.meleeSwingTimer > 0;
+      return !p.inVehicle && w && w.unarmed && !isAttacking;
+    }
+
+    function addWanted(amount = 1) {
+      const prev = state.wantedLevel;
+      state.wantedLevel = Math.min(5, state.wantedLevel + amount);
+      state.wantedDecayTimer = 14;
+      if (state.wantedLevel > prev) {
+        showBanner(`手配度上昇！ ★${state.wantedLevel}`, 'rose');
+      }
+      updateHUD();
+    }
+
+    function selectWeapon(index) {
+      if (index < 0 || index >= WEAPONS.length) return;
+      state.player.weaponIndex = index;
+      updateHUD();
+    }
+
+    function firePlayerWeapon() {
+      const p = state.player;
+      const w = WEAPONS[p.weaponIndex];
+      if (p.attackCooldown > 0) return;
+
+      if (!w.infinite && w.ammo <= 0) {
+        selectWeapon(2);
+        return;
+      }
+
+      p.attackCooldown = w.cooldown;
+      if (!w.infinite) {
+        w.ammo--;
+      }
+
+      sound.playShoot(p.weaponIndex);
+      const originX = p.inVehicle ? p.inVehicle.x : p.x;
+      const originY = p.inVehicle ? p.inVehicle.y : p.y;
+      updateMouseWorldPos();
+      const aimAngle = (state.aimStick.active || state.aimSlide.active || !state.mouse.moved)
+        ? (state.aimAngle ?? p.angle)
+        : Math.atan2(state.mouse.worldY - originY, state.mouse.worldX - originX);
+      p.angle = aimAngle;
+      state.aimAngle = aimAngle;
+
+      if (p.weaponIndex === 0 || p.weaponIndex === 1) {
+        p.meleeSwingTimer = 0.25;
+        const hitX = originX + Math.cos(aimAngle) * (p.weaponIndex === 0 ? 26 : 34);
+        const hitY = originY + Math.sin(aimAngle) * (p.weaponIndex === 0 ? 26 : 34);
+
+        for (let i = state.npcs.length - 1; i >= 0; i--) {
+          const npc = state.npcs[i];
+          if (Math.hypot(npc.x - hitX, npc.y - hitY) < w.range) {
+            damageNPC(npc, w.damage, aimAngle, true);
+          }
+        }
+        for (const v of state.vehicles) {
+          if (v !== p.inVehicle && Math.hypot(v.x - hitX, v.y - hitY) < w.range + 20) {
+            damageVehicle(v, w.damage * (p.weaponIndex === 0 ? 0.25 : 0.6), true);
+          }
+        }
+      } else {
+        const spreadAngle = aimAngle + (Math.random() - 0.5) * w.spread;
+        const muzzleX = originX + Math.cos(spreadAngle) * 28;
+        const muzzleY = originY + Math.sin(spreadAngle) * 28;
+
+        state.bullets.push({
+          x: muzzleX,
+          y: muzzleY,
+          vx: Math.cos(spreadAngle) * w.speed,
+          vy: Math.sin(spreadAngle) * w.speed,
+          damage: w.damage,
+          life: w.range / w.speed,
+          owner: 'player',
+          explosive: !!w.explosive
+        });
+
+        spawnParticles(muzzleX, muzzleY, '#fde047', 4, 120);
+        if (p.weaponIndex === 4) state.camera.shake = 6;
+      }
+
+      if (state.wantedLevel === 0 && Math.random() < 0.03) {
+        addWanted(1);
+      }
+      updateHUD();
+    }
+
+    function createExplosion(x, y, radius = 135, maxDamage = 180, fromPlayer = true) {
+      sound.playExplosion();
+      state.camera.shake = Math.max(state.camera.shake, 18);
+
+      spawnParticles(x, y, '#f97316', 24, 340);
+      spawnParticles(x, y, '#facc15', 16, 240);
+      spawnParticles(x, y, '#334155', 18, 160);
+
+      for (let i = state.npcs.length - 1; i >= 0; i--) {
+        const npc = state.npcs[i];
+        const dist = Math.hypot(npc.x - x, npc.y - y);
+        if (dist < radius) {
+          const dmg = maxDamage * (1 - dist / radius);
+          const ang = Math.atan2(npc.y - y, npc.x - x);
+          damageNPC(npc, dmg, ang, fromPlayer);
+        }
+      }
+
+      for (const v of state.vehicles) {
+        const dist = Math.hypot(v.x - x, v.y - y);
+        if (dist < radius * 1.1 && v.hp > 0) {
+          const dmg = maxDamage * (1 - dist / (radius * 1.1));
+          damageVehicle(v, dmg, fromPlayer);
+        }
+      }
+
+      const pPos = state.player.inVehicle || state.player;
+      const pDist = Math.hypot(pPos.x - x, pPos.y - y);
+      if (pDist < radius * 0.85) {
+        damagePlayer(maxDamage * 0.45 * (1 - pDist / (radius * 0.85)));
+      }
+
+      if (fromPlayer) {
+        addWanted(1);
+      }
+    }
+
+    function damageNPC(npc, amount, hitAngle, fromPlayer) {
+      npc.hp -= amount;
+      npc.vx += Math.cos(hitAngle) * 180;
+      npc.vy += Math.sin(hitAngle) * 180;
+      npc.fleeing = true;
+      spawnParticles(npc.x, npc.y, npc.bodyColor, 6, 140);
+
+      if (fromPlayer) {
+        sound.playHit();
+      }
+
+      if (npc.hp <= 0) {
+        const idx = state.npcs.indexOf(npc);
+        if (idx !== -1) state.npcs.splice(idx, 1);
+
+        if (fromPlayer) {
+          state.kills++;
+          state.pickups.push({
+            x: npc.x,
+            y: npc.y,
+            type: 'cash',
+            value: 35 + Math.floor(Math.random() * 65),
+            life: 40
+          });
+
+          if (npc.role === 'police') {
+            if (Math.random() < 0.55) addWanted(1);
+          } else if (npc.role === 'citizen' || npc.role === 'blobcat') {
+            if (Math.random() < 0.35) addWanted(1);
+          } else if (npc.role === 'gang') {
+            if (Math.random() < 0.12) addWanted(1);
+          }
+
+          if (state.mission && state.mission.type === 'gang_wipe' && npc.role === 'gang') {
+            state.mission.progress++;
+            if (state.mission.progress >= state.mission.goal) {
+              completeMission();
+            }
+          }
+        }
+        updateHUD();
+      }
+    }
+
+    function damageVehicle(v, amount, fromPlayer) {
+      if (v.hp <= 0) return;
+      v.hp -= amount;
+      if (v.hp <= 0) {
+        v.hp = 0;
+        if (state.player.inVehicle === v) {
+          exitVehicle(true);
+        }
+        createExplosion(v.x, v.y, 140, 160, fromPlayer);
+        const idx = state.vehicles.indexOf(v);
+        if (idx !== -1) state.vehicles.splice(idx, 1);
+      }
+    }
+
+    function damagePlayer(amount) {
+      const p = state.player;
+      if (p.invulnTimer > 0 || state.mode !== 'playing') return;
+
+      if (p.armor > 0) {
+        const absorbed = Math.min(p.armor, amount);
+        p.armor -= absorbed;
+        amount -= absorbed;
+      }
+      p.hp = Math.max(0, p.hp - amount);
+      state.camera.shake = Math.max(state.camera.shake, 5);
+      updateHUD();
+
+      if (p.hp <= 0) {
+        triggerWasted();
+      }
+    }
+
+    function triggerWasted() {
+      state.mode = 'wasted';
+      state.mouse.down = false;
+      state.player.inVehicle = null;
+      const isBusted = state.wantedLevel >= 3;
+      document.getElementById('wastedTitle').textContent = 'wasted';
+      document.getElementById('wastedReason').textContent = isBusted
+        ? '警察Blobに包囲されました（保釈金＆治療費 -$150）'
+        : 'ブロブ中央病院へ搬送されました（治療費 -$150）';
+      document.getElementById('statKills').textContent = state.kills;
+      document.getElementById('statMissions').textContent = state.missionsCompleted;
+      document.getElementById('statCash').textContent = `$${state.cash}`;
+
+      const screen = document.getElementById('wastedScreen');
+      screen.classList.remove('hidden');
+      screen.classList.add('flex');
+    }
+
+    function respawnPlayer() {
+      const screen = document.getElementById('wastedScreen');
+      screen.classList.add('hidden');
+      screen.classList.remove('flex');
+
+      state.cash = Math.max(0, state.cash - 150);
+      state.wantedLevel = 0;
+      const p = state.player;
+      p.x = 640 + 210;
+      p.y = 640 + 270;
+      p.vx = 0;
+      p.vy = 0;
+      p.hp = p.maxHp;
+      p.inVehicle = null;
+      p.invulnTimer = 2.0;
+
+      state.mode = 'playing';
+      showBanner('病院から退院しました', 'emerald');
+      updateHUD();
+    }
+
+    function toggleEnterExitVehicle() {
+      const p = state.player;
+      if (p.inVehicle) {
+        exitVehicle(false);
+        return;
+      }
+
+      let nearest = null;
+      let minDist = 68;
+      for (const v of state.vehicles) {
+        const d = Math.hypot(v.x - p.x, v.y - p.y);
+        if (d < minDist) {
+          minDist = d;
+          nearest = v;
+        }
+      }
+
+      if (nearest) {
+        p.inVehicle = nearest;
+        sound.playHorn();
+        if (nearest.isPolice) {
+          addWanted(1);
+          showBanner('パトカーを強奪した！', 'rose');
+        } else {
+          if (Math.random() < 0.15) addWanted(1);
+          showBanner(`${nearest.name} に乗車！`, 'amber');
+        }
+        nearest.driver = 'player';
+        updateHUD();
+      }
+    }
+
+    function exitVehicle(forced = false) {
+      const p = state.player;
+      const v = p.inVehicle;
+      if (!v) return;
+      const sideAngle = v.angle - Math.PI / 2;
+      p.x = v.x + Math.cos(sideAngle) * 38;
+      p.y = v.y + Math.sin(sideAngle) * 38;
+      if (collidesWithBuilding(p.x, p.y, p.radius)) {
+        p.x = v.x - Math.cos(sideAngle) * 38;
+        p.y = v.y - Math.sin(sideAngle) * 38;
+      }
+      v.driver = null;
+      p.inVehicle = null;
+      if (forced) p.invulnTimer = 1.0;
+      updateHUD();
+    }
+
+    // ==========================================
+    // 9. メイン更新ループ (物理・AI・カメラ)
+    // ==========================================
+    function spawnParticles(x, y, color, count, speedMax) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 30 + Math.random() * speedMax;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: 3 + Math.random() * 5,
+          color,
+          life: 0.35 + Math.random() * 0.4,
+          maxLife: 0.75
+        });
+      }
+    }
+
+    function update(dt) {
+      if (state.mode !== 'playing') return;
+      state.time += dt;
+
+      const p = state.player;
+      if (p.attackCooldown > 0) p.attackCooldown -= dt;
+      if (p.meleeSwingTimer > 0) p.meleeSwingTimer -= dt;
+      if (p.invulnTimer > 0) p.invulnTimer -= dt;
+
+      if (state.wantedLevel > 0) {
+        sound.updateSiren(dt, state.wantedLevel);
+        state.wantedDecayTimer -= dt;
+        if (state.wantedDecayTimer <= 0) {
+          state.wantedLevel--;
+          state.wantedDecayTimer = 15;
+          if (state.wantedLevel === 0) {
+            showBanner('警察の追跡を振り切った！', 'emerald');
+          }
+          updateHUD();
+        }
+
+        const policeCount = state.npcs.filter(n => n.role === 'police').length;
+        const policeCarCount = state.vehicles.filter(v => v.isPolice && v.driver === 'police').length;
+        const targetPolice = state.wantedLevel * 2 + 1;
+
+        if (policeCount < targetPolice && Math.random() < 0.04) {
+          const ang = Math.random() * Math.PI * 2;
+          const sx = Math.max(150, Math.min(WORLD_SIZE - 150, p.x + Math.cos(ang) * 720));
+          const sy = Math.max(150, Math.min(WORLD_SIZE - 150, p.y + Math.sin(ang) * 720));
+          if (!collidesWithBuilding(sx, sy, 24)) {
+            spawnNPC(sx, sy, 'police');
+          }
+        }
+        if (state.wantedLevel >= 2 && policeCarCount < Math.min(3, state.wantedLevel - 1) && Math.random() < 0.015) {
+          const roadIdx = 1 + Math.floor(Math.random() * 4);
+          const sx = roadIdx * BLOCK_SIZE;
+          const sy = p.y > 1600 ? p.y - 850 : p.y + 850;
+          if (sy > 200 && sy < WORLD_SIZE - 200) {
+            spawnVehicle(sx, sy, p.y > sy ? Math.PI / 2 : -Math.PI / 2, 4, true);
+          }
+        }
+      }
+
+      let moveX = 0;
+      let moveY = 0;
+      if (state.keys['KeyW'] || state.keys['ArrowUp']) moveY -= 1;
+      if (state.keys['KeyS'] || state.keys['ArrowDown']) moveY += 1;
+      if (state.keys['KeyA'] || state.keys['ArrowLeft']) moveX -= 1;
+      if (state.keys['KeyD'] || state.keys['ArrowRight']) moveX += 1;
+      if (state.joystick.active) {
+        moveX = state.joystick.dx;
+        moveY = state.joystick.dy;
+      }
+
+      if (p.inVehicle) {
+        const v = p.inVehicle;
+        const throttle = -moveY;
+        const steer = moveX;
+
+        if (state.joystick.active) {
+          const joyLen = Math.hypot(moveX, moveY);
+          if (joyLen > 0.12) {
+            const desiredAngle = Math.atan2(moveY, moveX);
+            let angleDiff = desiredAngle - v.angle;
+            while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+            while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+            v.angle += Math.sign(angleDiff) * Math.min(Math.abs(angleDiff), v.turnRate * 1.15 * dt);
+
+            const alignment = Math.cos(angleDiff);
+            if (alignment >= -0.25) {
+              v.speed += v.accel * joyLen * Math.max(0.35, alignment) * dt;
+            } else {
+              v.speed -= v.accel * 1.35 * joyLen * dt;
+            }
+          } else {
+            v.speed *= Math.pow(0.25, dt);
+          }
+        } else {
+          if (throttle > 0) {
+            v.speed += v.accel * throttle * dt;
+          } else if (throttle < 0) {
+            v.speed += v.accel * 1.15 * throttle * dt;
+          } else {
+            v.speed *= Math.pow(0.25, dt);
+          }
+
+          if (Math.abs(v.speed) > 15) {
+            const dir = v.speed >= 0 ? 1 : -1;
+            v.angle += steer * v.turnRate * dir * dt;
+          }
+        }
+
+        v.speed = Math.max(-v.maxSpeed * 0.45, Math.min(v.maxSpeed, v.speed));
+
+        if (Math.abs(steer) > 0.5 && Math.abs(v.speed) > 280) {
+          state.tireMarks.push({ x: v.x, y: v.y, angle: v.angle, alpha: 0.35 });
+          if (state.tireMarks.length > 260) state.tireMarks.shift();
+        }
+
+        p.x = v.x;
+        p.y = v.y;
+      } else {
+        const len = Math.hypot(moveX, moveY);
+        const speed = 240;
+        if (len > 0.05) {
+          const nx = moveX / Math.max(1, len);
+          const ny = moveY / Math.max(1, len);
+          const nextX = p.x + nx * speed * dt;
+          const nextY = p.y + ny * speed * dt;
+
+          if (!collidesWithBuilding(nextX, p.y, p.radius)) p.x = nextX;
+          if (!collidesWithBuilding(p.x, nextY, p.radius)) p.y = nextY;
+          p.walkCycle += dt * 1.4;
+
+          if (!state.mouse.moved && !state.aimStick.active && !state.aimSlide.active) {
+            state.aimAngle = Math.atan2(ny, nx);
+          }
+        } else {
+          p.walkCycle = 0;
+        }
+
+        updateMouseWorldPos();
+        if (state.aimStick.active || state.aimSlide.active) {
+          p.angle = state.aimAngle;
+        } else if (state.mouse.moved) {
+          p.angle = Math.atan2(state.mouse.worldY - p.y, state.mouse.worldX - p.x);
+          state.aimAngle = p.angle;
+        } else {
+          p.angle = state.aimAngle;
+        }
+      }
+
+      updateVehicles(dt);
+      updateNPCs(dt);
+      updateBullets(dt);
+
+      for (let i = state.pickups.length - 1; i >= 0; i--) {
+        const pk = state.pickups[i];
+        pk.life -= dt;
+        if (pk.life <= 0) {
+          state.pickups.splice(i, 1);
+          continue;
+        }
+        if (Math.hypot(pk.x - p.x, pk.y - p.y) < 38) {
+          if (pk.type === 'cash') {
+            state.cash += pk.value;
+            sound.playCash();
+            showBanner(`+$${pk.value}`, 'emerald');
+            updateHUD();
+          }
+          state.pickups.splice(i, 1);
+        }
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.92;
+        pt.vy *= 0.92;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      updateMissionState(dt);
+      checkNearbyInteractables();
+
+      const targetCamX = p.x;
+      const targetCamY = p.y;
+      state.camera.x += (targetCamX - state.camera.x) * Math.min(1, dt * 8.5);
+      state.camera.y += (targetCamY - state.camera.y) * Math.min(1, dt * 8.5);
+      if (state.camera.shake > 0) {
+        state.camera.shake *= Math.pow(0.05, dt);
+        if (state.camera.shake < 0.2) state.camera.shake = 0;
+      }
+
+      updateMouseWorldPos();
+    }
+
+    function updateVehicles(dt) {
+      const p = state.player;
+      for (const v of state.vehicles) {
+        v.sirenPhase += dt * 10;
+
+        if (v.isPolice && v.driver === 'police' && state.wantedLevel > 0) {
+          const toPlayerAngle = Math.atan2(p.y - v.y, p.x - v.x);
+          let diff = toPlayerAngle - v.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          v.angle += Math.sign(diff) * Math.min(Math.abs(diff), v.turnRate * 0.85 * dt);
+          const distToP = Math.hypot(p.x - v.x, p.y - v.y);
+          if (distToP > 130) {
+            v.speed = Math.min(v.maxSpeed * 0.88, v.speed + v.accel * 0.8 * dt);
+          } else {
+            v.speed *= 0.9;
+            if (Math.random() < 0.03) {
+              v.driver = null;
+              spawnNPC(v.x + 30, v.y + 30, 'police');
+            }
+          }
+        } else if (v.driver !== 'player') {
+          v.speed *= Math.pow(0.1, dt);
+        }
+
+        if (Math.abs(v.speed) > 1) {
+          const nx = v.x + Math.cos(v.angle) * v.speed * dt;
+          const ny = v.y + Math.sin(v.angle) * v.speed * dt;
+          const hitRadius = 26;
+
+          if (!collidesWithBuilding(nx, v.y, hitRadius)) {
+            v.x = nx;
+          } else {
+            v.speed *= -0.35;
+          }
+
+          if (!collidesWithBuilding(v.x, ny, hitRadius)) {
+            v.y = ny;
+          } else {
+            v.speed *= -0.35;
+          }
+
+          if (Math.abs(v.speed) > 140) {
+            for (let i = state.npcs.length - 1; i >= 0; i--) {
+              const npc = state.npcs[i];
+              if (Math.hypot(npc.x - v.x, npc.y - v.y) < 34) {
+                damageNPC(npc, Math.abs(v.speed) * 0.35, v.angle, v.driver === 'player');
+                v.speed *= 0.88;
+              }
+            }
+          }
+        }
+
+        if (v.hp < v.maxHp * 0.45 && Math.random() < 0.35) {
+          spawnParticles(v.x, v.y, '#475569', 1, 45);
+        }
+      }
+
+      if (p.inVehicle) {
+        updateHUD();
+      }
+    }
+
+    function updateNPCs(dt) {
+      const p = state.player;
+      const unarmedPassive = isPlayerUnarmedAndPassive();
+
+      for (const npc of state.npcs) {
+        npc.vx *= 0.85;
+        npc.vy *= 0.85;
+        if (npc.attackCooldown > 0) npc.attackCooldown -= dt;
+
+        const distToPlayer = Math.hypot(p.x - npc.x, p.y - npc.y);
+        const isHostile = !unarmedPassive && (
+          (npc.role === 'police' && state.wantedLevel > 0) ||
+          (npc.role === 'gang' && (distToPlayer < 260 || npc.fleeing))
+        );
+
+        let moveAng = npc.angle;
+        let moveSpd = 0;
+
+        if (isHostile && distToPlayer < 650) {
+          const toP = Math.atan2(p.y - npc.y, p.x - npc.x);
+          npc.angle = toP;
+          moveAng = toP;
+          moveSpd = distToPlayer > 170 ? 155 : 0;
+
+          if (distToPlayer < 440 && npc.attackCooldown <= 0 && npc.weapon >= 0) {
+            npc.attackCooldown = npc.role === 'police' ? 0.85 : 1.05;
+            const spread = (Math.random() - 0.5) * 0.18;
+            state.bullets.push({
+              x: npc.x + Math.cos(toP + spread) * 24,
+              y: npc.y + Math.sin(toP + spread) * 24,
+              vx: Math.cos(toP + spread) * 620,
+              vy: Math.sin(toP + spread) * 620,
+              damage: npc.role === 'police' ? 12 : 10,
+              life: 0.85,
+              owner: 'enemy',
+              explosive: false
+            });
+            sound.playShoot(1);
+          }
+        } else {
+          npc.aiTimer -= dt;
+          if (npc.aiTimer <= 0) {
+            npc.aiTimer = 1.5 + Math.random() * 2.5;
+            npc.angle = Math.random() * Math.PI * 2;
+            npc.fleeing = false;
+          }
+          moveAng = npc.angle;
+          moveSpd = npc.fleeing ? 185 : 68;
+        }
+
+        const nx = npc.x + (Math.cos(moveAng) * moveSpd + npc.vx) * dt;
+        const ny = npc.y + (Math.sin(moveAng) * moveSpd + npc.vy) * dt;
+
+        if (!collidesWithBuilding(nx, npc.y, npc.radius)) {
+          npc.x = nx;
+        } else {
+          npc.angle += Math.PI * 0.6;
+        }
+        if (!collidesWithBuilding(npc.x, ny, npc.radius)) {
+          npc.y = ny;
+        } else {
+          npc.angle += Math.PI * 0.6;
+        }
+
+        if (moveSpd > 5) {
+          npc.walkCycle += dt * (moveSpd / 150);
+        }
+      }
+    }
+
+    function updateBullets(dt) {
+      const p = state.player;
+      for (let i = state.bullets.length - 1; i >= 0; i--) {
+        const b = state.bullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt;
+
+        let hit = false;
+
+        if (collidesWithBuilding(b.x, b.y, 4)) {
+          hit = true;
+        }
+
+        if (!hit) {
+          for (const v of state.vehicles) {
+            if (b.owner === 'player' && v === p.inVehicle) continue;
+            if (Math.hypot(b.x - v.x, b.y - v.y) < 28) {
+              hit = true;
+              if (!b.explosive) {
+                damageVehicle(v, b.damage, b.owner === 'player');
+                spawnParticles(b.x, b.y, '#cbd5e1', 4, 90);
+              }
+              break;
+            }
+          }
+        }
+
+        if (!hit) {
+          if (b.owner === 'player') {
+            for (const npc of state.npcs) {
+              if (Math.hypot(b.x - npc.x, b.y - npc.y) < npc.radius + 5) {
+                hit = true;
+                if (!b.explosive) {
+                  damageNPC(npc, b.damage, Math.atan2(b.vy, b.vx), true);
+                }
+                break;
+              }
+            }
+          } else {
+            if (!p.inVehicle && Math.hypot(b.x - p.x, b.y - p.y) < p.radius + 4) {
+              hit = true;
+              damagePlayer(b.damage);
+              spawnParticles(b.x, b.y, '#FFC107', 5, 110);
+            }
+          }
+        }
+
+        if (hit || b.life <= 0) {
+          if (b.explosive) {
+            createExplosion(b.x, b.y, 145, b.damage, b.owner === 'player');
+          }
+          state.bullets.splice(i, 1);
+        }
+      }
+    }
+
+    function updateMissionState(dt) {
+      const m = state.mission;
+      if (!m) return;
+
+      m.timer -= dt;
+      document.getElementById('missionTimer').textContent = `残り ${Math.max(0, Math.ceil(m.timer))}秒`;
+      document.getElementById('missionDesc').textContent = `${m.desc} (${m.progress}/${m.goal})`;
+
+      if (m.timer <= 0) {
+        failMission('制限時間オーバー');
+        return;
+      }
+
+      const p = state.player;
+      if (m.type === 'cash_run' || m.type === 'getaway') {
+        for (const t of m.targets) {
+          if (!t.collected && Math.hypot(p.x - t.x, p.y - t.y) < 55) {
+            t.collected = true;
+            m.progress++;
+            sound.playCash();
+            if (m.progress >= m.goal) {
+              completeMission();
+              return;
+            }
+          }
+        }
+      }
+    }
+
+    function checkNearbyInteractables() {
+      const p = state.player;
+      const promptEl = document.getElementById('actionPrompt');
+      const keyBadge = document.getElementById('actionKeyBadge');
+      const textEl = document.getElementById('actionPromptText');
+
+      state.nearbyInteractable = null;
+
+      if (p.inVehicle) {
+        const garage = MAP_SPOTS.find(s => s.type === 'garage');
+        if (garage && Math.hypot(p.x - garage.x, p.y - garage.y) < garage.radius + 20) {
+          state.nearbyInteractable = { type: 'spray', spot: garage };
+          keyBadge.textContent = 'F';
+          textEl.textContent = '車両修理 & 手配度解除 ($150)';
+          promptEl.classList.remove('hidden');
+          return;
+        }
+        promptEl.classList.add('hidden');
+        return;
+      }
+
+      if (!state.mission && state.missionMarker) {
+        const d = Math.hypot(p.x - state.missionMarker.x, p.y - state.missionMarker.y);
+        if (d < 85) {
+          state.nearbyInteractable = { type: 'mission', marker: state.missionMarker };
+          keyBadge.textContent = 'F';
+          textEl.textContent = `ミッション受諾: ${state.missionMarker.template.title}`;
+          promptEl.classList.remove('hidden');
+          return;
+        }
+      }
+
+      for (const spot of MAP_SPOTS) {
+        if (Math.hypot(p.x - spot.x, p.y - spot.y) < spot.radius + 18) {
+          state.nearbyInteractable = { type: 'spot', spot };
+          keyBadge.textContent = 'F';
+          if (spot.type === 'shop') {
+            textEl.textContent = `${spot.name} に入る`;
+          } else if (spot.type === 'hospital') {
+            textEl.textContent = '病院でライフ全回復 ($100)';
+          } else if (spot.type === 'garage') {
+            textEl.textContent = '塗装屋で手配度解除 ($150)';
+          }
+          promptEl.classList.remove('hidden');
+          return;
+        }
+      }
+
+      for (const v of state.vehicles) {
+        if (Math.hypot(p.x - v.x, p.y - v.y) < 68) {
+          state.nearbyInteractable = { type: 'vehicle', vehicle: v };
+          keyBadge.textContent = 'F';
+          textEl.textContent = `${v.name} を奪って乗る`;
+          promptEl.classList.remove('hidden');
+          return;
+        }
+      }
+
+      promptEl.classList.add('hidden');
+    }
+
+    function handleInteractKey() {
+      if (state.mode === 'shop') {
+        closeShopModal();
+        return;
+      }
+      if (state.mode !== 'playing') return;
+
+      const inter = state.nearbyInteractable;
+      if (inter) {
+        if (inter.type === 'mission') {
+          startMission(inter.marker.template);
+          return;
+        }
+        if (inter.type === 'spot') {
+          if (inter.spot.type === 'shop') {
+            openShopModal(inter.spot.name);
+            return;
+          } else if (inter.spot.type === 'hospital') {
+            if (state.cash >= 100) {
+              state.cash -= 100;
+              state.player.hp = state.player.maxHp;
+              sound.playCash();
+              showBanner('ライフが全回復しました！', 'emerald');
+              updateHUD();
+            } else {
+              showBanner('所持金が足りません ($100必要)', 'rose');
+            }
+            return;
+          } else if (inter.spot.type === 'garage') {
+            usePayNSpray();
+            return;
+          }
+        }
+        if (inter.type === 'spray') {
+          usePayNSpray();
+          return;
+        }
+      }
+
+      toggleEnterExitVehicle();
+    }
+
+    function usePayNSpray() {
+      if (state.cash < 150) {
+        showBanner('塗装費用が足りません ($150必要)', 'rose');
+        return;
+      }
+      state.cash -= 150;
+      state.wantedLevel = 0;
+      if (state.player.inVehicle) {
+        const v = state.player.inVehicle;
+        v.hp = v.maxHp;
+        const colors = ['#ec4899', '#06b6d4', '#84cc16', '#f97316', '#eab308'];
+        v.color = colors[Math.floor(Math.random() * colors.length)];
+      }
+      sound.playCash();
+      showBanner('ボディ再塗装完了！ 手配度がゼロになりました', 'emerald');
+      updateHUD();
+    }
+
+    // ==========================================
+    // 10. メイン画面＆ミニマップ描画レンダリング
+    // ==========================================
+    function render() {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.save();
+
+      const shakeX = state.camera.shake > 0 ? (Math.random() - 0.5) * state.camera.shake * 2 : 0;
+      const shakeY = state.camera.shake > 0 ? (Math.random() - 0.5) * state.camera.shake * 2 : 0;
+      const camLeft = state.camera.x - w / 2 + shakeX;
+      const camTop = state.camera.y - h / 2 + shakeY;
+
+      ctx.translate(-camLeft, -camTop);
+
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(camLeft - 100, camTop - 100, w + 200, h + 200);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(60, 60, WORLD_SIZE - 120, WORLD_SIZE - 120);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(60, 60, WORLD_SIZE - 120, WORLD_SIZE - 120);
+
+      ctx.fillStyle = '#1e293b';
+      for (let i = 0; i < 5; i++) {
+        const pos = i * BLOCK_SIZE;
+        ctx.fillRect(pos - ROAD_WIDTH / 2 + 60, 60, ROAD_WIDTH, WORLD_SIZE - 120);
+        ctx.fillRect(60, pos - ROAD_WIDTH / 2 + 60, WORLD_SIZE - 120, ROAD_WIDTH);
+      }
+
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([22, 22]);
+      for (let i = 1; i < 4; i++) {
+        const pos = i * BLOCK_SIZE;
+        ctx.beginPath();
+        ctx.moveTo(pos, 80);
+        ctx.lineTo(pos, WORLD_SIZE - 80);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(80, pos);
+        ctx.lineTo(WORLD_SIZE - 80, pos);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      for (const pk of parks) {
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.roundRect(pk.x, pk.y, pk.w, pk.h, 18);
+        ctx.fill();
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(pk.x + pk.w / 2 - 14, pk.y, 28, pk.h);
+        ctx.fillRect(pk.x, pk.y + pk.h / 2 - 14, pk.w, 28);
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(pk.x + pk.w / 2, pk.y + pk.h / 2, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+
+      for (const tm of state.tireMarks) {
+        ctx.save();
+        ctx.translate(tm.x, tm.y);
+        ctx.rotate(tm.angle);
+        ctx.fillStyle = `rgba(15, 23, 42, ${tm.alpha})`;
+        ctx.fillRect(-14, -12, 10, 4);
+        ctx.fillRect(-14, 8, 10, 4);
+        ctx.restore();
+      }
+
+      drawWorldMarkers();
+
+      for (const pk of state.pickups) {
+        const bob = Math.sin(state.time * 6) * 3;
+        ctx.fillStyle = '#10b981';
+        ctx.strokeStyle = '#064e3b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(pk.x - 11, pk.y - 7 + bob, 22, 14, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('$', pk.x, pk.y + 4 + bob);
+      }
+
+      for (const v of state.vehicles) {
+        drawVehicle(v);
+      }
+
+      for (const npc of state.npcs) {
+        drawBlobCharacter(ctx, {
+          x: npc.x,
+          y: npc.y,
+          radius: npc.radius,
+          angle: npc.angle,
+          isCat: !!npc.isCat,
+          bodyColor: npc.bodyColor,
+          outlineColor: '#212121',
+          sunglasses: !!npc.sunglasses,
+          hatType: npc.hatType,
+          walkCycle: npc.walkCycle,
+          weaponIndex: npc.weapon
+        });
+
+        if (npc.isMissionTarget) {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.moveTo(npc.x, npc.y - 36);
+          ctx.lineTo(npc.x - 7, npc.y - 48);
+          ctx.lineTo(npc.x + 7, npc.y - 48);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      const p = state.player;
+      if (!p.inVehicle) {
+        if (p.invulnTimer <= 0 || Math.floor(state.time * 16) % 2 === 0) {
+          drawBlobCharacter(ctx, {
+            x: p.x,
+            y: p.y,
+            radius: p.radius,
+            angle: p.angle,
+            isCat: true,
+            bodyColor: '#FFCA28',
+            outlineColor: '#212121',
+            whiskerColor: '#212121',
+            sunglasses: p.sunglasses,
+            walkCycle: p.walkCycle,
+            weaponIndex: p.weaponIndex,
+            meleeTimer: p.meleeSwingTimer
+          });
+        }
+      }
+
+      for (const b of state.bullets) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(Math.atan2(b.vy, b.vx));
+        if (b.explosive) {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.roundRect(-10, -4, 20, 8, 3);
+          ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(-11, 0, 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = b.owner === 'player' ? '#fde047' : '#fb7185';
+          ctx.fillRect(-8, -2, 16, 4);
+        }
+        ctx.restore();
+      }
+
+      for (const b of buildings) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.fillRect(b.x + 12, b.y + 14, b.w, b.h);
+
+        ctx.fillStyle = b.wall;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+
+        const inset = 12;
+        ctx.fillStyle = b.roof;
+        ctx.fillRect(b.x + inset, b.y + inset, b.w - inset * 2, b.h - inset * 2);
+
+        ctx.strokeStyle = b.accent;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(b.x + inset + 4, b.y + inset + 4, b.w - (inset + 4) * 2, b.h - (inset + 4) * 2);
+      }
+
+      for (const pt of state.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+
+      drawMissionGuidance();
+      renderMinimap();
+    }
+
+    function drawMissionGuidance() {
+      const p = state.player;
+      const w = canvas.width;
+      const h = canvas.height;
+      let guideTarget = null;
+      let labelText = '';
+      let color = '#facc15';
+
+      if (!state.mission && state.missionMarker) {
+        guideTarget = state.missionMarker;
+        labelText = 'JOB';
+        color = '#facc15';
+      } else if (state.mission) {
+        if (state.mission.targets && state.mission.targets.length > 0) {
+          const nextT = state.mission.targets.find(t => !t.collected);
+          if (nextT) {
+            guideTarget = nextT;
+            labelText = state.mission.type === 'cash_run' ? '回収地点' : '目的地';
+            color = '#38bdf8';
+          }
+        }
+        if (!guideTarget && state.mission.type === 'gang_wipe') {
+          const targetNpc = state.npcs.find(n => n.isMissionTarget);
+          if (targetNpc) {
+            guideTarget = targetNpc;
+            labelText = 'ターゲット';
+            color = '#ef4444';
+          }
+        }
+      }
+
+      if (!guideTarget) return;
+
+      const dx = guideTarget.x - p.x;
+      const dy = guideTarget.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 75) return;
+
+      const ang = Math.atan2(dy, dx);
+      const margin = 64;
+      const cx = w / 2;
+      const cy = h / 2;
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
+      const maxX = Math.max(40, (w / 2) - margin);
+      const maxY = Math.max(40, (h / 2) - margin);
+      const scale = Math.min(
+        Math.abs(cos) > 0.001 ? maxX / Math.abs(cos) : Infinity,
+        Math.abs(sin) > 0.001 ? maxY / Math.abs(sin) : Infinity,
+        dist
+      );
+
+      const ix = cx + cos * scale;
+      const iy = cy + sin * scale;
+
+      ctx.save();
+      ctx.translate(ix, iy);
+
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(-8, -9);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-8, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      const distMeters = Math.round(dist / 16);
+      ctx.font = '900 11px "Noto Sans JP", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(-48, 12, 96, 18, 6);
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.fillText(`${labelText} ${distMeters}m`, 0, 25);
+
+      ctx.restore();
+    }
+
+    function drawWorldMarkers() {
+      const pulse = 1 + Math.sin(state.time * 5) * 0.14;
+
+      for (const spot of MAP_SPOTS) {
+        ctx.save();
+        ctx.translate(spot.x, spot.y);
+        ctx.strokeStyle = spot.color;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, spot.radius * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.beginPath();
+        ctx.arc(0, 0, spot.radius * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = spot.color;
+        ctx.font = '900 13px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(spot.label, 0, 0);
+        ctx.restore();
+      }
+
+      if (!state.mission && state.missionMarker) {
+        const mm = state.missionMarker;
+        ctx.save();
+        ctx.translate(mm.x, mm.y);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 56 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 44 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-42, -56, 84, 20, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 11px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('JOB [F]', 0, -46);
+
+        ctx.fillStyle = '#facc15';
+        ctx.font = '900 14px "Noto Sans JP", sans-serif';
+        ctx.fillText('JOB', 0, 0);
+        ctx.restore();
+      }
+
+      if (state.mission && (state.mission.type === 'cash_run' || state.mission.type === 'getaway')) {
+        for (const t of state.mission.targets) {
+          if (t.collected) continue;
+          ctx.save();
+          ctx.translate(t.x, t.y);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 52 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 38 * pulse, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '900 12px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(state.mission.type === 'cash_run' ? '回収' : 'GOAL', 0, 0);
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawVehicle(v) {
+      ctx.save();
+      ctx.translate(v.x, v.y);
+      ctx.rotate(v.angle);
+
+      const hw = v.w / 2;
+      const hh = v.h / 2;
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.roundRect(-hw + 4, -hh + 5, v.w, v.h, 9);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-hw + 8, -hh - 3, 14, 4);
+      ctx.fillRect(hw - 22, -hh - 3, 14, 4);
+      ctx.fillRect(-hw + 8, hh - 1, 14, 4);
+      ctx.fillRect(hw - 22, hh - 1, 14, 4);
+
+      ctx.fillStyle = v.color;
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh, v.w, v.h, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      if (v.isPolice) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-14, -hh + 2, 28, v.h - 4);
+      } else {
+        ctx.fillStyle = v.accent;
+        ctx.fillRect(-hw + 6, -3, v.w - 12, 6);
+      }
+
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(4, -hh + 4, 14, v.h - 8, 3);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-22, -hh + 5, 10, v.h - 10, 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(hw - 3, -hh + 4, 3, 6);
+      ctx.fillRect(hw - 3, hh - 10, 3, 6);
+
+      if (v.isPolice) {
+        const flash = Math.sin(v.sirenPhase) > 0;
+        ctx.fillStyle = flash ? '#ef4444' : '#3b82f6';
+        ctx.beginPath();
+        ctx.arc(-2, -6, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = flash ? '#3b82f6' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(-2, 6, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (state.player.inVehicle === v) {
+        ctx.rotate(-v.angle);
+        drawBlobCharacter(ctx, {
+          x: 0, y: 0, radius: 11, angle: state.player.angle,
+          isCat: true, bodyColor: '#FFCA28', outlineColor: '#212121',
+          sunglasses: state.player.sunglasses
+        });
+      }
+
+      ctx.restore();
+    }
+
+    function renderMinimap() {
+      const mw = minimapCanvas.width;
+      const mh = minimapCanvas.height;
+      const scale = mw / WORLD_SIZE;
+
+      minimapCtx.clearRect(0, 0, mw, mh);
+
+      minimapCtx.fillStyle = '#0369a1';
+      minimapCtx.fillRect(0, 0, mw, mh);
+
+      minimapCtx.fillStyle = '#334155';
+      minimapCtx.fillRect(60 * scale, 60 * scale, (WORLD_SIZE - 120) * scale, (WORLD_SIZE - 120) * scale);
+
+      minimapCtx.fillStyle = '#0f172a';
+      for (let i = 0; i < 5; i++) {
+        const pos = i * BLOCK_SIZE * scale;
+        const rw = ROAD_WIDTH * scale;
+        minimapCtx.fillRect(pos - rw / 2 + 3, 3, rw, mh - 6);
+        minimapCtx.fillRect(3, pos - rw / 2 + 3, mw - 6, rw);
+      }
+
+      for (const pk of parks) {
+        minimapCtx.fillStyle = '#16a34a';
+        minimapCtx.fillRect(pk.x * scale, pk.y * scale, pk.w * scale, pk.h * scale);
+      }
+
+      for (const spot of MAP_SPOTS) {
+        minimapCtx.fillStyle = spot.color;
+        minimapCtx.beginPath();
+        minimapCtx.arc(spot.x * scale, spot.y * scale, 4, 0, Math.PI * 2);
+        minimapCtx.fill();
+      }
+
+      if (!state.mission && state.missionMarker) {
+        minimapCtx.fillStyle = '#facc15';
+        minimapCtx.beginPath();
+        minimapCtx.arc(state.missionMarker.x * scale, state.missionMarker.y * scale, 5, 0, Math.PI * 2);
+        minimapCtx.fill();
+      } else if (state.mission) {
+        minimapCtx.fillStyle = '#38bdf8';
+        for (const t of state.mission.targets) {
+          if (!t.collected) {
+            minimapCtx.beginPath();
+            minimapCtx.arc(t.x * scale, t.y * scale, 4.5, 0, Math.PI * 2);
+            minimapCtx.fill();
+          }
+        }
+      }
+
+      minimapCtx.fillStyle = '#3b82f6';
+      for (const npc of state.npcs) {
+        if (npc.role === 'police') {
+          minimapCtx.beginPath();
+          minimapCtx.arc(npc.x * scale, npc.y * scale, 2.5, 0, Math.PI * 2);
+          minimapCtx.fill();
+        }
+      }
+
+      const p = state.player;
+      minimapCtx.save();
+      minimapCtx.translate(p.x * scale, p.y * scale);
+      minimapCtx.rotate(p.inVehicle ? p.inVehicle.angle : p.angle);
+      minimapCtx.fillStyle = '#ffffff';
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(6, 0);
+      minimapCtx.lineTo(-4, -4);
+      minimapCtx.lineTo(-4, 4);
+      minimapCtx.closePath();
+      minimapCtx.fill();
+      minimapCtx.restore();
+    }
+
+    // ==========================================
+    // 11. HUD更新・バナー通知・イベントリスナー
+    // ==========================================
+    function updateHUD() {
+      const p = state.player;
+      document.getElementById('cashDisplay').textContent = state.cash;
+      document.getElementById('hpText').textContent = Math.ceil(p.hp);
+      document.getElementById('hpBar').style.width = `${(p.hp / p.maxHp) * 100}%`;
+      document.getElementById('armorText').textContent = Math.ceil(p.armor);
+      document.getElementById('armorBar').style.width = `${(p.armor / p.maxArmor) * 100}%`;
+
+      const wantedEl = document.getElementById('wantedContainer');
+      wantedEl.innerHTML = '';
+      for (let i = 1; i <= 5; i++) {
+        const active = i <= state.wantedLevel;
+        const star = document.createElement('span');
+        star.className = active ? 'text-amber-400 star-active' : 'text-slate-600';
+        star.innerHTML = `
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+          </svg>
+        `;
+        wantedEl.appendChild(star);
+      }
+
+      const vWrap = document.getElementById('vehicleHpWrap');
+      if (p.inVehicle) {
+        vWrap.classList.remove('hidden');
+        const pct = Math.max(0, Math.round((p.inVehicle.hp / p.inVehicle.maxHp) * 100));
+        document.getElementById('vehicleNameText').textContent = p.inVehicle.name;
+        document.getElementById('vehicleHpText').textContent = `${pct}%`;
+        document.getElementById('vehicleHpBar').style.width = `${pct}%`;
+      } else {
+        vWrap.classList.add('hidden');
+      }
+
+      const w = WEAPONS[p.weaponIndex];
+      document.getElementById('weaponNameDisplay').textContent = w.name;
+      document.getElementById('weaponAmmoDisplay').textContent = w.unarmed ? '素手' : (w.infinite ? '∞' : `${w.ammo}発`);
+
+      document.querySelectorAll('.weapon-slot').forEach(btn => {
+        const idx = Number(btn.dataset.weapon);
+        if (idx === p.weaponIndex) {
+          btn.classList.remove('bg-slate-800', 'text-slate-300', 'border-slate-600');
+          btn.classList.add('bg-amber-400', 'text-slate-950', 'border-amber-300');
+        } else {
+          btn.classList.remove('bg-amber-400', 'text-slate-950', 'border-amber-300');
+          btn.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-600');
+        }
+      });
+
+      const locEl = document.getElementById('locationLabel');
+      if (locEl) {
+        if (p.x < 1100 && p.y < 1100) locEl.textContent = 'ブロブ中央病院区';
+        else if (p.x >= 1100 && p.x < 2100 && p.y >= 1100 && p.y < 2100) locEl.textContent = 'セントラルパーク周辺';
+        else if (p.x >= 2100 && p.y >= 2100) locEl.textContent = 'サウスポート港湾';
+        else locEl.textContent = 'ダウンタウン';
+      }
+    }
+
+    function showBanner(text, colorType = 'amber', forceShowEvenIfUiHidden = false) {
+      if (state.uiHidden && !forceShowEvenIfUiHidden) return;
+      const container = document.getElementById('bannerContainer');
+      const banner = document.createElement('div');
+      const colors = {
+        amber: 'border-amber-400 text-amber-300',
+        emerald: 'border-emerald-400 text-emerald-300',
+        rose: 'border-rose-500 text-rose-300'
+      };
+      banner.className = `mission-banner hud-compact rounded-full px-3.5 py-1 border ${colors[colorType] || colors.amber} font-black text-[11px] sm:text-xs shadow-lg whitespace-nowrap`;
+      banner.textContent = text;
+      container.appendChild(banner);
+      setTimeout(() => banner.remove(), 3600);
+    }
+
+    function setUiHidden(hidden) {
+      state.uiHidden = !!hidden;
+      const hudContent = document.getElementById('hudContent');
+      const restoreBtn = document.getElementById('restoreUiBtn');
+
+      if (state.uiHidden) {
+        hudContent.classList.add('ui-hidden-fade');
+        restoreBtn.classList.remove('hidden');
+        restoreBtn.classList.add('flex');
+        showBanner('UI: 非表示 (Tab / H で復帰)', 'amber', true);
+      } else {
+        hudContent.classList.remove('ui-hidden-fade');
+        restoreBtn.classList.add('hidden');
+        restoreBtn.classList.remove('flex');
+        showBanner('UI: 表示', 'emerald', true);
+      }
+    }
+
+    function toggleUiVisibility() {
+      setUiHidden(!state.uiHidden);
+    }
+
+    function updateMouseWorldPos() {
+      const w = canvas.width || window.innerWidth;
+      const h = canvas.height || window.innerHeight;
+      state.mouse.worldX = state.camera.x - w / 2 + state.mouse.x;
+      state.mouse.worldY = state.camera.y - h / 2 + state.mouse.y;
+    }
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      updateMouseWorldPos();
+    }
+
+    function isTouchInsideRightCluster(clientX, clientY) {
+      const cluster = document.getElementById('rightTouchCluster');
+      if (!cluster || window.getComputedStyle(cluster).display === 'none') return false;
+      const r = cluster.getBoundingClientRect();
+      const pad = 16;
+      return clientX >= r.left - pad && clientX <= r.right + pad && clientY >= r.top - pad && clientY <= r.bottom + pad;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        if (state.mode === 'playing') toggleUiVisibility();
+        return;
+      }
+      if (e.code === 'KeyH' && !state.player.inVehicle && state.mode === 'playing') {
+        toggleUiVisibility();
+        return;
+      }
+      state.keys[e.code] = true;
+      if (e.code === 'Digit1') selectWeapon(0);
+      if (e.code === 'Digit2') selectWeapon(1);
+      if (e.code === 'Digit3') selectWeapon(2);
+      if (e.code === 'Digit4') selectWeapon(3);
+      if (e.code === 'Digit5') selectWeapon(4);
+      if (e.code === 'KeyF' || e.code === 'Enter') handleInteractKey();
+      if (e.code === 'Escape' && state.mode === 'shop') closeShopModal();
+      if (e.code === 'KeyH' && state.player.inVehicle) sound.playHorn();
+    });
+
+    window.addEventListener('keyup', e => {
+      state.keys[e.code] = false;
+    });
+
+    window.addEventListener('wheel', e => {
+      if (state.mode !== 'playing') return;
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const next = (state.player.weaponIndex + dir + WEAPONS.length) % WEAPONS.length;
+      selectWeapon(next);
+    });
+
+    canvas.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      state.mouse.x = e.clientX - rect.left;
+      state.mouse.y = e.clientY - rect.top;
+      state.mouse.moved = true;
+      updateMouseWorldPos();
+    });
+
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button === 0 && state.mode === 'playing') {
+        sound.init();
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+
+        if (e.pointerType === 'touch') {
+          if (px < rect.width * 0.5 || isTouchInsideRightCluster(e.clientX, e.clientY)) {
+            return;
+          }
+          state.aimSlide.active = true;
+          state.aimSlide.pointerId = e.pointerId;
+          state.aimSlide.lastX = px;
+          state.aimSlide.lastY = py;
+          state.mouse.moved = false;
+          state.mouse.down = true;
+          firePlayerWeapon();
+          return;
+        }
+
+        state.mouse.x = px;
+        state.mouse.y = py;
+        state.mouse.moved = true;
+        updateMouseWorldPos();
+        state.mouse.down = true;
+        firePlayerWeapon();
+      }
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      if (state.mode !== 'playing') return;
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+
+      if (e.pointerType === 'touch' && state.aimSlide.active && e.pointerId === state.aimSlide.pointerId) {
+        const dx = px - state.aimSlide.lastX;
+        const dy = py - state.aimSlide.lastY;
+        state.aimSlide.lastX = px;
+        state.aimSlide.lastY = py;
+
+        if (Math.hypot(dx, dy) > 1.5) {
+          const slideTargetAngle = Math.atan2(dy, dx);
+          let diff = slideTargetAngle - state.aimAngle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          state.aimAngle += diff * 0.45;
+          state.player.angle = state.aimAngle;
+        }
+        return;
+      }
+
+      if (e.pointerType !== 'touch') {
+        state.mouse.x = px;
+        state.mouse.y = py;
+        state.mouse.moved = true;
+        updateMouseWorldPos();
+      }
+    });
+
+    const endSlideOrMouse = e => {
+      if (!e || e.pointerId === undefined || e.pointerId === state.aimSlide.pointerId) {
+        state.aimSlide.active = false;
+        state.aimSlide.pointerId = null;
+      }
+      state.mouse.down = false;
+    };
+    canvas.addEventListener('pointerup', endSlideOrMouse);
+    canvas.addEventListener('pointercancel', endSlideOrMouse);
+
+    window.addEventListener('mouseup', () => {
+      state.mouse.down = false;
+      state.aimSlide.active = false;
+    });
+
+    document.querySelectorAll('.weapon-slot').forEach(btn => {
+      btn.addEventListener('click', () => selectWeapon(Number(btn.dataset.weapon)));
+    });
+
+    document.getElementById('styleToggleBtn').addEventListener('click', () => {
+      state.player.sunglasses = !state.player.sunglasses;
+      document.getElementById('styleToggleText').textContent = state.player.sunglasses ? 'グラサン' : '素顔';
+    });
+
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      sound.init();
+      const muted = sound.toggleMute();
+      document.getElementById('soundOnIcon').classList.toggle('hidden', muted);
+      document.getElementById('soundOffIcon').classList.toggle('hidden', !muted);
+    });
+
+    document.getElementById('hideUiBtn').addEventListener('click', () => {
+      setUiHidden(true);
+    });
+    document.getElementById('restoreUiBtn').addEventListener('click', () => {
+      setUiHidden(false);
+    });
+
+    document.getElementById('closeShopBtn').addEventListener('click', closeShopModal);
+
+    document.getElementById('startGameBtn').addEventListener('click', () => {
+      sound.init();
+      document.getElementById('titleScreen').classList.add('hidden');
+      document.getElementById('hudLayer').classList.remove('hidden');
+      setUiHidden(false);
+      state.mode = 'playing';
+      updateHUD();
+      showBanner('ブロブシティへようこそ！ JOBマーカーへ向かおう', 'amber');
+    });
+
+    document.getElementById('respawnBtn').addEventListener('click', respawnPlayer);
+
+    // 移動ジョイスティック
+    const joyZone = document.getElementById('joystickZone');
+    const joyKnob = document.getElementById('joystickKnob');
+    if (joyZone) {
+      const handleJoy = (touch) => {
+        const rect = joyZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width / 2 - 16;
+        let dx = touch.clientX - cx;
+        let dy = touch.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        state.joystick.active = true;
+        state.joystick.dx = dx / maxR;
+        state.joystick.dy = dy / maxR;
+      };
+      joyZone.addEventListener('touchstart', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        sound.init();
+        const t = e.changedTouches[0] || e.touches[0];
+        if (t) {
+          state.joystick.pointerId = t.identifier;
+          handleJoy(t);
+        }
+      }, { passive: false });
+      joyZone.addEventListener('touchmove', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const t = Array.from(e.changedTouches).find(touch => touch.identifier === state.joystick.pointerId) || e.touches[0];
+        if (t) handleJoy(t);
+      }, { passive: false });
+      const releaseJoy = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        state.joystick.active = false;
+        state.joystick.pointerId = null;
+        state.joystick.dx = 0;
+        state.joystick.dy = 0;
+        joyKnob.style.transform = 'translate(-50%, -50%)';
+      };
+      joyZone.addEventListener('touchend', releaseJoy, { passive: false });
+      joyZone.addEventListener('touchcancel', releaseJoy, { passive: false });
+    }
+
+    // 照準スティック
+    const aimJoyZone = document.getElementById('aimJoystickZone');
+    const aimJoyKnob = document.getElementById('aimJoystickKnob');
+    if (aimJoyZone) {
+      const handleAimJoy = (touch) => {
+        const rect = aimJoyZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width / 2 - 16;
+        let dx = touch.clientX - cx;
+        let dy = touch.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        aimJoyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        state.aimStick.active = true;
+        state.aimStick.dx = dx / maxR;
+        state.aimStick.dy = dy / maxR;
+        state.mouse.moved = false;
+
+        const deadZone = maxR * 0.18;
+        if (dist > deadZone) {
+          state.aimAngle = Math.atan2(dy, dx);
+          state.player.angle = state.aimAngle;
+        }
+        if (dist > maxR * 0.45 && state.mode === 'playing') {
+          state.mouse.down = true;
+          firePlayerWeapon();
+        }
+      };
+
+      aimJoyZone.addEventListener('touchstart', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        sound.init();
+        const t = e.changedTouches[0] || e.touches[0];
+        if (t) {
+          state.aimStick.pointerId = t.identifier;
+          handleAimJoy(t);
+        }
+      }, { passive: false });
+
+      aimJoyZone.addEventListener('touchmove', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const t = Array.from(e.changedTouches).find(touch => touch.identifier === state.aimStick.pointerId) || e.touches[0];
+        if (t) handleAimJoy(t);
+      }, { passive: false });
+
+      const releaseAimJoy = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        state.aimStick.active = false;
+        state.aimStick.pointerId = null;
+        state.aimStick.dx = 0;
+        state.aimStick.dy = 0;
+        state.mouse.down = false;
+        aimJoyKnob.style.transform = 'translate(-50%, -50%)';
+      };
+
+      aimJoyZone.addEventListener('touchend', releaseAimJoy, { passive: false });
+      aimJoyZone.addEventListener('touchcancel', releaseAimJoy, { passive: false });
+    }
+
+    const mobileActionBtn = document.getElementById('mobileActionBtn');
+    if (mobileActionBtn) {
+      mobileActionBtn.addEventListener('touchstart', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        sound.init();
+        handleInteractKey();
+      }, { passive: false });
+      mobileActionBtn.addEventListener('click', handleInteractKey);
+    }
+
+    const mobileWeaponBtn = document.getElementById('mobileWeaponBtn');
+    if (mobileWeaponBtn) {
+      mobileWeaponBtn.addEventListener('touchstart', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        sound.init();
+        selectWeapon((state.player.weaponIndex + 1) % WEAPONS.length);
+      }, { passive: false });
+      mobileWeaponBtn.addEventListener('click', () => {
+        selectWeapon((state.player.weaponIndex + 1) % WEAPONS.length);
+      });
+    }
+
+    const mobileFireBtn = document.getElementById('mobileFireBtn');
+    if (mobileFireBtn) {
+      mobileFireBtn.addEventListener('touchstart', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        sound.init();
+        state.mouse.down = true;
+        firePlayerWeapon();
+      }, { passive: false });
+      const releaseMobileFire = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        state.mouse.down = false;
+      };
+      mobileFireBtn.addEventListener('touchend', releaseMobileFire, { passive: false });
+      mobileFireBtn.addEventListener('touchcancel', releaseMobileFire, { passive: false });
+    }
+
+    // ==========================================
+    // 12. アプリケーション起動・メインループ
+    // ==========================================
+    let lastTime = performance.now();
+
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.mode === 'playing' && state.mouse.down && state.player.attackCooldown <= 0) {
+        firePlayerWeapon();
+      }
+
+      update(dt);
+      render();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      state.mouse.x = canvas.width / 2 + 120;
+      state.mouse.y = canvas.height / 2;
+      updateMouseWorldPos();
+      generateCityLayout();
+      initWorldEntities();
+      renderTitlePreview();
+      updateHUD();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
