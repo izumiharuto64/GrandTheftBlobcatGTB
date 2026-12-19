@@ -112,6 +112,9 @@
             <div id="locationLabel" class="text-xs font-black text-white truncate mt-0.5">ダウンタウン</div>
           </div>
           <div class="flex items-center gap-1 pointer-events-auto shrink-0">
+            <button id="controlModeBtn" title="PC操作 / スマホ操作 切替" class="px-1.5 py-1 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold transition flex items-center gap-0.5 text-sky-300">
+              <span id="controlModeText">PC</span>
+            </button>
             <button id="styleToggleBtn" title="サングラス切替" class="px-1.5 py-1 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold transition flex items-center gap-0.5">
               <svg class="w-3 h-3 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M2 8h20v3c0 2.2-1.8 4-4 4h-2c-1.9 0-3.5-1.3-3.9-3h-.2c-.4 1.7-2 3-3.9 3H6c-2.2 0-4-1.8-4-4V8z"/>
@@ -152,6 +155,15 @@
             <span id="actionPromptText" class="text-[11px] font-bold text-white leading-tight">車に乗り込む</span>
           </div>
         </div>
+
+        <!-- 店の目の前に来た時のクイック商品購入パネル -->
+        <div id="nearbyShopPanel" class="pointer-events-auto hud-compact rounded-xl p-2 border border-emerald-400/70 bg-slate-900/90 shadow-lg hidden flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-700/80 pb-1">
+            <span id="nearbyShopTitle" class="text-[10px] font-black text-emerald-300 truncate">ショップ</span>
+            <span class="text-[9px] font-bold text-slate-400 shrink-0">タップで購入</span>
+          </div>
+          <div id="nearbyShopItems" class="flex flex-col gap-1 max-h-44 overflow-y-auto pr-0.5"></div>
+        </div>
       </div>
 
       <!-- 右上: GTAステータス (手配度・所持金・体力・アーマー・武器) -->
@@ -164,11 +176,14 @@
 
         <div class="hud-compact rounded-lg p-2 w-32 sm:w-36 flex flex-col gap-1 shadow">
           <div>
-            <div class="flex justify-between text-[9px] font-bold text-slate-300 leading-none mb-0.5">
-              <span>ARMOR</span>
+            <div class="flex justify-between items-center text-[9px] font-bold text-slate-300 leading-none mb-0.5">
+              <button id="armorToggleBtn" title="アーマー装着 ON/OFF" class="pointer-events-auto flex items-center gap-1 hover:text-sky-300 transition">
+                <span>ARMOR</span>
+                <span id="armorStateBadge" class="px-1 py-0.2 rounded text-[8px] font-black bg-sky-500/20 text-sky-300 border border-sky-400/50">ON</span>
+              </button>
               <span id="armorText">50</span>
             </div>
-            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/80">
+            <div id="armorBarWrap" class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/80 transition-opacity">
               <div id="armorBar" class="h-full bg-sky-400 transition-all duration-150" style="width: 50%"></div>
             </div>
           </div>
@@ -210,10 +225,10 @@
 
       <!-- 左下: ミニマップ -->
       <div class="absolute bottom-2.5 left-2.5 flex flex-col gap-1">
-        <div class="relative rounded-xl overflow-hidden border-2 border-slate-700/90 shadow-lg bg-slate-900">
+        <button id="openMapBtn" title="マップを全画面表示 (M)" class="pointer-events-auto relative rounded-xl overflow-hidden border-2 border-slate-700/90 hover:border-amber-400 shadow-lg bg-slate-900 transition active:scale-95 text-left">
           <canvas id="minimapCanvas" width="116" height="116" class="block"></canvas>
-          <div class="absolute bottom-0.5 right-1 text-[8px] font-black text-white/75 gta-outline">RADAR</div>
-        </div>
+          <div class="absolute bottom-0.5 right-1 text-[8px] font-black text-white/90 gta-outline">RADAR [M]</div>
+        </button>
         <div class="hud-compact rounded px-1.5 py-0.5 flex items-center gap-2 text-[9px] font-bold text-slate-300">
           <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>JOB</span>
           <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>店</span>
@@ -222,11 +237,11 @@
       </div>
 
       <!-- 右下: 操作ガイド (PC大画面) -->
-      <div class="hidden lg:flex absolute bottom-2.5 right-2.5 hud-compact rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300 flex-col gap-0.5 shadow leading-snug">
+      <div id="pcControlsGuide" class="hidden lg:flex absolute bottom-2.5 right-2.5 hud-compact rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300 flex-col gap-0.5 shadow leading-snug">
         <div class="font-black text-amber-400 text-[9px]">CONTROLS</div>
         <div><span class="text-white font-bold">WASD</span> 移動/運転 | <span class="text-white font-bold">左クリック</span> 攻撃</div>
         <div><span class="text-white font-bold">F/Enter</span> 乗車/決定 | <span class="text-white font-bold">1-5</span> 武器</div>
-        <div><span class="text-white font-bold">Tab/H</span> UI表示切替 | <span class="text-white font-bold">H(車内)</span> 警笛</div>
+        <div><span class="text-white font-bold">M</span> 全画面マップ | <span class="text-white font-bold">Tab/H</span> UI切替</div>
       </div>
 
       <!-- スマホ・タブレット用タッチコントロール -->
@@ -272,6 +287,42 @@
       <button id="closeShopBtn" class="mt-5 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-sm border border-slate-600 transition">
         店を出る (ESC / F)
       </button>
+    </div>
+  </div>
+
+  <!-- 全画面マップモーダル -->
+  <div id="fullMapModal" class="fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center p-3 sm:p-6">
+    <div class="bg-slate-900 border-2 border-amber-400/90 rounded-2xl w-full max-w-2xl p-4 shadow-2xl flex flex-col gap-3">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+        <div>
+          <div class="text-[10px] font-black text-amber-400 tracking-wider">BLOB CITY RADAR</div>
+          <h2 class="text-lg sm:text-xl font-black text-white">全体マップ</h2>
+        </div>
+        <button id="closeMapBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-black text-white transition active:scale-95">
+          閉じる (M / ESC)
+        </button>
+      </div>
+      <div class="relative w-full aspect-square max-h-[65vh] mx-auto rounded-xl overflow-hidden border-2 border-slate-700 bg-sky-900">
+        <canvas id="fullMapCanvas" width="600" height="600" class="w-full h-full block"></canvas>
+      </div>
+      <!-- 選択中・ホバー中の店舗説明パネル -->
+      <div id="mapSpotInfo" class="rounded-xl bg-slate-950/85 border border-slate-700/90 px-3.5 py-2.5 text-xs flex flex-col gap-0.5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="mapSpotName" class="font-black text-amber-300">マップ上の店舗をタップ/クリック</span>
+          <span id="mapSpotBadge" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-slate-300">INFO</span>
+        </div>
+        <div id="mapSpotDesc" class="text-[11px] text-slate-300 leading-relaxed">
+          武器屋・闇市場・病院・塗装屋のマーカーを選ぶと、お店の説明と利用できるサービスが表示されます。
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-3 text-[11px] font-bold text-slate-300">
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-white border border-slate-900 inline-block"></span>現在地</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>JOB</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>武器屋・闇市場</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>病院</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>塗装屋</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>警察</span>
+      </div>
     </div>
   </div>
 
@@ -484,8 +535,24 @@
         id: 'hospital',
         name: 'ブロブ中央病院',
         type: 'hospital',
+        desc: 'ライフを$100で全回復できる救急施設。ダウン時の搬送先にもなっています。',
         x: 640 + 210,
         y: 640 + 210,
+        doorOffsetY: 42,
+        doorRadius: 34,
+        radius: 42,
+        color: '#ef4444',
+        label: '病院'
+      },
+      {
+        id: 'hospital_east',
+        name: 'イーストサイドクリニック',
+        type: 'hospital',
+        desc: '東エリアの診療所。南側の入口から$100で体力を全回復できます。',
+        x: 1920 + 210,
+        y: 640 + 210,
+        doorOffsetY: 42,
+        doorRadius: 34,
         radius: 42,
         color: '#ef4444',
         label: '病院'
@@ -494,19 +561,64 @@
         id: 'gunshop_north',
         name: 'アミュネーション・ブロブ北店',
         type: 'shop',
+        desc: '救急パック・アーマー・SMG・ロケラン・賄賂を扱う正規武器ショップ。',
         x: 1280 + 210,
         y: 640 + 210,
+        doorOffsetY: 40,
+        doorRadius: 34,
         radius: 40,
         color: '#10b981',
         label: '武器屋'
       },
       {
+        id: 'gunshop_west',
+        name: 'ウエストガンショップ',
+        type: 'shop',
+        desc: '西側の銃器店。銃弾の補充や防弾アーマーの購入が可能です。',
+        x: 210,
+        y: 1280 + 210,
+        doorOffsetY: 40,
+        doorRadius: 34,
+        radius: 40,
+        color: '#10b981',
+        label: '武器屋'
+      },
+      {
+        id: 'gunshop_park',
+        name: 'セントラル・ギアショップ',
+        type: 'shop',
+        desc: '公園南側の装備店。抗争前の回復アイテムや武器調達に便利です。',
+        x: 640 + 210,
+        y: 1920 + 210,
+        doorOffsetY: 40,
+        doorRadius: 34,
+        radius: 40,
+        color: '#10b981',
+        label: '装備店'
+      },
+      {
         id: 'paynspray',
         name: 'ペイント＆スプレー (手配度解除)',
         type: 'garage',
+        desc: '車両の修理・再塗装と手配度★の解除を$150で行うカスタムガレージ。',
         x: 1920 + 210,
         y: 1280 + 210,
+        doorOffsetY: 55,
+        doorRadius: 40,
         radius: 55,
+        color: '#38bdf8',
+        label: '塗装屋'
+      },
+      {
+        id: 'paynspray_north',
+        name: 'ノース・オートガレージ',
+        type: 'garage',
+        desc: '北エリアの塗装ガレージ。警察の追跡を振り切るための駆け込みスポット。',
+        x: 210,
+        y: 210,
+        doorOffsetY: 50,
+        doorRadius: 38,
+        radius: 50,
         color: '#38bdf8',
         label: '塗装屋'
       },
@@ -514,11 +626,27 @@
         id: 'gunshop_south',
         name: '港湾ブラックマーケット',
         type: 'shop',
+        desc: '港湾エリアの闇市場。重火器や手配度を消す賄賂などを取り扱います。',
         x: 1280 + 210,
         y: 1920 + 210,
+        doorOffsetY: 40,
+        doorRadius: 34,
         radius: 40,
         color: '#10b981',
         label: '闇市場'
+      },
+      {
+        id: 'gunshop_east',
+        name: 'サウスポート闇商店',
+        type: 'shop',
+        desc: '南東エリアの隠れ商店。入口付近で直接商品を選んで購入できます。',
+        x: 1920 + 210,
+        y: 1920 + 210,
+        doorOffsetY: 40,
+        doorRadius: 34,
+        radius: 40,
+        color: '#10b981',
+        label: '闇商店'
       }
     ];
 
@@ -672,6 +800,8 @@
     const ctx = canvas.getContext('2d');
     const minimapCanvas = document.getElementById('minimapCanvas');
     const minimapCtx = minimapCanvas.getContext('2d');
+    const fullMapCanvas = document.getElementById('fullMapCanvas');
+    const fullMapCtx = fullMapCanvas.getContext('2d');
 
     const state = {
       mode: 'title',
@@ -693,7 +823,8 @@
         maxHp: 100,
         armor: 50,
         maxArmor: 100,
-        weaponIndex: 2,
+        armorEnabled: true,
+        weaponIndex: 0,
         attackCooldown: 0,
         meleeSwingTimer: 0,
         walkCycle: 0,
@@ -702,6 +833,7 @@
         invulnTimer: 0
       },
       uiHidden: false,
+      controlMode: (window.innerWidth < 1024 || ('ontouchstart' in window)) ? 'mobile' : 'pc',
       keys: {},
       mouse: { x: 0, y: 0, worldX: 0, worldY: 0, down: false, moved: false },
       aimAngle: 0,
@@ -716,7 +848,8 @@
       tireMarks: [],
       mission: null,
       missionMarker: null,
-      nearbyInteractable: null
+      nearbyInteractable: null,
+      selectedMapSpotId: null
     };
 
     // ==========================================
@@ -1113,11 +1246,29 @@
         return true;
       }
       for (const b of buildings) {
+        if (isBuildingShopEntrance(b)) continue;
         const closestX = Math.max(b.x, Math.min(x, b.x + b.w));
         const closestY = Math.max(b.y, Math.min(y, b.y + b.h));
         const dx = x - closestX;
         const dy = y - closestY;
         if (dx * dx + dy * dy < radius * radius) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function isBuildingShopEntrance(b) {
+      const pad = 28;
+      for (const spot of MAP_SPOTS) {
+        const door = getSpotEntrance(spot);
+        const touchesSpot =
+          spot.x >= b.x - pad && spot.x <= b.x + b.w + pad &&
+          spot.y >= b.y - pad && spot.y <= b.y + b.h + pad;
+        const touchesDoor =
+          door.x >= b.x - pad && door.x <= b.x + b.w + pad &&
+          door.y >= b.y - pad && door.y <= b.y + b.h + pad;
+        if (touchesSpot || touchesDoor) {
           return true;
         }
       }
@@ -1297,6 +1448,7 @@
         p.hp = p.maxHp;
       } else if (item.id === 'armor') {
         p.armor = p.maxArmor;
+        p.armorEnabled = true;
       } else if (item.id === 'smg') {
         WEAPONS[3].ammo = Math.min(WEAPONS[3].maxAmmo, WEAPONS[3].ammo + 200);
         selectWeapon(3);
@@ -1342,6 +1494,10 @@
       const p = state.player;
       const w = WEAPONS[p.weaponIndex];
       if (p.attackCooldown > 0) return;
+      if (!w || w.unarmed || p.weaponIndex === 0) {
+        state.mouse.down = false;
+        return;
+      }
 
       if (!w.infinite && w.ammo <= 0) {
         selectWeapon(2);
@@ -1398,8 +1554,8 @@
         spawnParticles(muzzleX, muzzleY, '#fde047', 4, 120);
         if (p.weaponIndex === 4) state.camera.shake = 6;
       }
-
-      if (state.wantedLevel === 0 && Math.random() < 0.03) {
+      // 街中での発砲による手配度はごく低確率で上昇（暴れすぎ防止・素手は除外）
+      if (!w.unarmed && state.wantedLevel === 0 && Math.random() < 0.03) {
         addWanted(1);
       }
       updateHUD();
@@ -1504,7 +1660,7 @@
       const p = state.player;
       if (p.invulnTimer > 0 || state.mode !== 'playing') return;
 
-      if (p.armor > 0) {
+      if (p.armorEnabled && p.armor > 0) {
         const absorbed = Math.min(p.armor, amount);
         p.armor -= absorbed;
         amount -= absorbed;
@@ -2000,8 +2156,10 @@
       if (!m) return;
 
       m.timer -= dt;
-      document.getElementById('missionTimer').textContent = `残り ${Math.max(0, Math.ceil(m.timer))}秒`;
-      document.getElementById('missionDesc').textContent = `${m.desc} (${m.progress}/${m.goal})`;
+      const timerEl = document.getElementById('missionTimer');
+      const descEl = document.getElementById('missionDesc');
+      if (timerEl) timerEl.textContent = `残り ${Math.max(0, Math.ceil(m.timer))}秒`;
+      if (descEl) descEl.textContent = `${m.desc} (${m.progress}/${m.goal})`;
 
       if (m.timer <= 0) {
         failMission('制限時間オーバー');
@@ -2024,6 +2182,97 @@
       }
     }
 
+    let lastNearbyShopSpotId = null;
+    let lastNearbyShopCash = -1;
+
+    function getShopItemsForSpot(spot) {
+      if (!spot) return [];
+      if (spot.type === 'shop') {
+        return SHOP_ITEMS;
+      }
+      if (spot.type === 'hospital') {
+        return [
+          { id: 'heal', name: 'ライフ全回復', price: 100, desc: 'HPを100%に回復' }
+        ];
+      }
+      if (spot.type === 'garage') {
+        return [
+          { id: 'spray', name: '修理＆手配度解除', price: 150, desc: '車両再塗装・★ゼロ' }
+        ];
+      }
+      return [];
+    }
+
+    function renderNearbyShopPanel(spot) {
+      const panel = document.getElementById('nearbyShopPanel');
+      const titleEl = document.getElementById('nearbyShopTitle');
+      const listEl = document.getElementById('nearbyShopItems');
+      if (!panel || !titleEl || !listEl) return;
+
+      if (!spot) {
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+        lastNearbyShopSpotId = null;
+        return;
+      }
+
+      const isHidden = panel.classList.contains('hidden');
+      if (!isHidden && lastNearbyShopSpotId === spot.id && lastNearbyShopCash === state.cash) {
+        return;
+      }
+      lastNearbyShopSpotId = spot.id;
+      lastNearbyShopCash = state.cash;
+
+      titleEl.textContent = spot.name;
+      const items = getShopItemsForSpot(spot);
+      listEl.innerHTML = '';
+
+      items.forEach(item => {
+        const canAfford = state.cash >= item.price;
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = `w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-left transition ${
+          canAfford
+            ? 'bg-slate-800/90 hover:bg-slate-700 border-slate-600/80 active:scale-[0.98]'
+            : 'bg-slate-900/70 border-slate-800 opacity-60 cursor-not-allowed'
+        }`;
+        row.innerHTML = `
+          <span class="text-[10px] font-bold text-white truncate">${item.name}</span>
+          <span class="text-[10px] font-black shrink-0 ${canAfford ? 'text-emerald-400' : 'text-rose-400'}">$${item.price}</span>
+        `;
+        row.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (item.id === 'spray') {
+            usePayNSpray();
+          } else if (state.cash >= item.price) {
+            buyShopItem(item);
+          }
+          lastNearbyShopCash = -1;
+          renderNearbyShopPanel(spot);
+        });
+        listEl.appendChild(row);
+      });
+
+      panel.classList.remove('hidden');
+      panel.classList.add('flex');
+    }
+
+    function getSpotEntrance(spot) {
+      const offsetY = spot.doorOffsetY || spot.radius;
+      return {
+        x: spot.x,
+        y: spot.y + offsetY,
+        radius: spot.doorRadius || 34
+      };
+    }
+
+    function isTouchingSpotEntrance(px, py, entityRadius, spot) {
+      const door = getSpotEntrance(spot);
+      const onDoor = Math.hypot(px - door.x, py - door.y) <= door.radius + entityRadius + 16;
+      const onCenter = Math.hypot(px - spot.x, py - spot.y) <= spot.radius + entityRadius + 14;
+      return onDoor || onCenter;
+    }
+
     function checkNearbyInteractables() {
       const p = state.player;
       const promptEl = document.getElementById('actionPrompt');
@@ -2033,13 +2282,20 @@
       state.nearbyInteractable = null;
 
       if (p.inVehicle) {
-        const garage = MAP_SPOTS.find(s => s.type === 'garage');
-        if (garage && Math.hypot(p.x - garage.x, p.y - garage.y) < garage.radius + 20) {
+        const garage = MAP_SPOTS.find(s => s.type === 'garage' && isTouchingSpotEntrance(p.x, p.y, 28, s));
+        if (garage) {
           state.nearbyInteractable = { type: 'spray', spot: garage };
           keyBadge.textContent = 'F';
-          textEl.textContent = '車両修理 & 手配度解除 ($150)';
+          textEl.textContent = `${garage.name} で修理 & 手配度解除 ($150)`;
           promptEl.classList.remove('hidden');
+          renderNearbyShopPanel(garage);
           return;
+        }
+        const nearShop = MAP_SPOTS.find(s => s.type === 'shop' && isTouchingSpotEntrance(p.x, p.y, 28, s));
+        if (nearShop) {
+          renderNearbyShopPanel(nearShop);
+        } else {
+          renderNearbyShopPanel(null);
         }
         promptEl.classList.add('hidden');
         return;
@@ -2052,25 +2308,29 @@
           keyBadge.textContent = 'F';
           textEl.textContent = `ミッション受諾: ${state.missionMarker.template.title}`;
           promptEl.classList.remove('hidden');
+          renderNearbyShopPanel(null);
           return;
         }
       }
 
       for (const spot of MAP_SPOTS) {
-        if (Math.hypot(p.x - spot.x, p.y - spot.y) < spot.radius + 18) {
+        if (isTouchingSpotEntrance(p.x, p.y, p.radius, spot)) {
           state.nearbyInteractable = { type: 'spot', spot };
           keyBadge.textContent = 'F';
           if (spot.type === 'shop') {
-            textEl.textContent = `${spot.name} に入る`;
+            textEl.textContent = `${spot.name} (Fでショップ / 商品選択可能)`;
           } else if (spot.type === 'hospital') {
-            textEl.textContent = '病院でライフ全回復 ($100)';
+            textEl.textContent = `${spot.name} (Fで全回復 $100)`;
           } else if (spot.type === 'garage') {
-            textEl.textContent = '塗装屋で手配度解除 ($150)';
+            textEl.textContent = `${spot.name} (Fで手配度解除 $150)`;
           }
           promptEl.classList.remove('hidden');
+          renderNearbyShopPanel(spot);
           return;
         }
       }
+
+      renderNearbyShopPanel(null);
 
       for (const v of state.vehicles) {
         if (Math.hypot(p.x - v.x, p.y - v.y) < 68) {
@@ -2435,6 +2695,32 @@
       const pulse = 1 + Math.sin(state.time * 5) * 0.14;
 
       for (const spot of MAP_SPOTS) {
+        const door = getSpotEntrance(spot);
+
+        // 入口ゾーン（ドアマット・判定エリア）
+        ctx.save();
+        ctx.translate(door.x, door.y);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, door.radius * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, door.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 10px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('入口', 0, 0);
+        ctx.restore();
+
+        // 施設本体マーカー
         ctx.save();
         ctx.translate(spot.x, spot.y);
         ctx.strokeStyle = spot.color;
@@ -2663,6 +2949,138 @@
       minimapCtx.restore();
     }
 
+    function renderFullMap() {
+      const mw = fullMapCanvas.width;
+      const mh = fullMapCanvas.height;
+      const scale = mw / WORLD_SIZE;
+
+      fullMapCtx.clearRect(0, 0, mw, mh);
+
+      // 海
+      fullMapCtx.fillStyle = '#0369a1';
+      fullMapCtx.fillRect(0, 0, mw, mh);
+
+      // 陸地
+      fullMapCtx.fillStyle = '#334155';
+      fullMapCtx.fillRect(60 * scale, 60 * scale, (WORLD_SIZE - 120) * scale, (WORLD_SIZE - 120) * scale);
+
+      // 道路
+      fullMapCtx.fillStyle = '#0f172a';
+      for (let i = 0; i < 5; i++) {
+        const pos = i * BLOCK_SIZE * scale;
+        const rw = ROAD_WIDTH * scale;
+        fullMapCtx.fillRect(pos - rw / 2 + 11, 11, rw, mh - 22);
+        fullMapCtx.fillRect(11, pos - rw / 2 + 11, mw - 22, rw);
+      }
+
+      // 建物
+      fullMapCtx.fillStyle = '#475569';
+      for (const b of buildings) {
+        fullMapCtx.fillRect(b.x * scale, b.y * scale, b.w * scale, b.h * scale);
+      }
+
+      // 公園
+      for (const pk of parks) {
+        fullMapCtx.fillStyle = '#16a34a';
+        fullMapCtx.fillRect(pk.x * scale, pk.y * scale, pk.w * scale, pk.h * scale);
+      }
+
+      // 施設スポット + ラベル
+      fullMapCtx.font = 'bold 12px "Noto Sans JP", sans-serif';
+      fullMapCtx.textAlign = 'center';
+      for (const spot of MAP_SPOTS) {
+        const sx = spot.x * scale;
+        const sy = spot.y * scale;
+        const isSelected = state.selectedMapSpotId === spot.id;
+
+        if (isSelected) {
+          fullMapCtx.strokeStyle = '#fde047';
+          fullMapCtx.lineWidth = 3;
+          fullMapCtx.beginPath();
+          fullMapCtx.arc(sx, sy, 15, 0, Math.PI * 2);
+          fullMapCtx.stroke();
+        }
+
+        fullMapCtx.fillStyle = spot.color;
+        fullMapCtx.beginPath();
+        fullMapCtx.arc(sx, sy, isSelected ? 10 : 8, 0, Math.PI * 2);
+        fullMapCtx.fill();
+        fullMapCtx.strokeStyle = '#0f172a';
+        fullMapCtx.lineWidth = 2;
+        fullMapCtx.stroke();
+
+        fullMapCtx.fillStyle = isSelected ? '#fde047' : '#ffffff';
+        fullMapCtx.fillText(spot.label, sx, sy - 14);
+      }
+
+      // ミッションマーカー
+      if (!state.mission && state.missionMarker) {
+        const mx = state.missionMarker.x * scale;
+        const my = state.missionMarker.y * scale;
+        fullMapCtx.fillStyle = '#facc15';
+        fullMapCtx.beginPath();
+        fullMapCtx.arc(mx, my, 10, 0, Math.PI * 2);
+        fullMapCtx.fill();
+        fullMapCtx.fillStyle = '#0f172a';
+        fullMapCtx.font = '900 10px sans-serif';
+        fullMapCtx.fillText('JOB', mx, my + 3.5);
+      } else if (state.mission) {
+        fullMapCtx.fillStyle = '#38bdf8';
+        for (const t of state.mission.targets) {
+          if (!t.collected) {
+            fullMapCtx.beginPath();
+            fullMapCtx.arc(t.x * scale, t.y * scale, 9, 0, Math.PI * 2);
+            fullMapCtx.fill();
+          }
+        }
+      }
+
+      // 警察
+      fullMapCtx.fillStyle = '#3b82f6';
+      for (const npc of state.npcs) {
+        if (npc.role === 'police') {
+          fullMapCtx.beginPath();
+          fullMapCtx.arc(npc.x * scale, npc.y * scale, 4, 0, Math.PI * 2);
+          fullMapCtx.fill();
+        }
+      }
+
+      // プレイヤー現在地
+      const p = state.player;
+      fullMapCtx.save();
+      fullMapCtx.translate(p.x * scale, p.y * scale);
+      fullMapCtx.rotate(p.inVehicle ? p.inVehicle.angle : p.angle);
+      fullMapCtx.fillStyle = '#ffffff';
+      fullMapCtx.strokeStyle = '#0f172a';
+      fullMapCtx.lineWidth = 2;
+      fullMapCtx.beginPath();
+      fullMapCtx.moveTo(12, 0);
+      fullMapCtx.lineTo(-8, -7);
+      fullMapCtx.lineTo(-8, 7);
+      fullMapCtx.closePath();
+      fullMapCtx.fill();
+      fullMapCtx.stroke();
+      fullMapCtx.restore();
+    }
+
+    function openFullMap() {
+      if (state.mode !== 'playing') return;
+      state.mode = 'map';
+      state.mouse.down = false;
+      renderFullMap();
+      const modal = document.getElementById('fullMapModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFullMap() {
+      if (state.mode !== 'map') return;
+      state.mode = 'playing';
+      const modal = document.getElementById('fullMapModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
     // ==========================================
     // 11. HUD更新・バナー通知・イベントリスナー
     // ==========================================
@@ -2673,6 +3091,18 @@
       document.getElementById('hpBar').style.width = `${(p.hp / p.maxHp) * 100}%`;
       document.getElementById('armorText').textContent = Math.ceil(p.armor);
       document.getElementById('armorBar').style.width = `${(p.armor / p.maxArmor) * 100}%`;
+
+      const armorBadge = document.getElementById('armorStateBadge');
+      const armorBarWrap = document.getElementById('armorBarWrap');
+      if (armorBadge) {
+        armorBadge.textContent = p.armorEnabled ? 'ON' : 'OFF';
+        armorBadge.className = p.armorEnabled
+          ? 'px-1 py-0.2 rounded text-[8px] font-black bg-sky-500/20 text-sky-300 border border-sky-400/50'
+          : 'px-1 py-0.2 rounded text-[8px] font-black bg-slate-700/60 text-slate-400 border border-slate-600';
+      }
+      if (armorBarWrap) {
+        armorBarWrap.style.opacity = p.armorEnabled ? '1' : '0.35';
+      }
 
       const wantedEl = document.getElementById('wantedContainer');
       wantedEl.innerHTML = '';
@@ -2760,6 +3190,39 @@
       setUiHidden(!state.uiHidden);
     }
 
+    function applyControlMode(mode, notify = false) {
+      state.controlMode = mode === 'mobile' ? 'mobile' : 'pc';
+      const pcGuide = document.getElementById('pcControlsGuide');
+      const mobileControls = document.getElementById('mobileControls');
+      const label = document.getElementById('controlModeText');
+      if (label) {
+        label.textContent = state.controlMode === 'mobile' ? 'スマホ' : 'PC';
+      }
+      if (pcGuide) {
+        pcGuide.classList.remove('lg:flex');
+        if (state.controlMode === 'pc') {
+          pcGuide.classList.remove('hidden');
+          pcGuide.classList.add('flex');
+        } else {
+          pcGuide.classList.add('hidden');
+          pcGuide.classList.remove('flex');
+        }
+      }
+      if (mobileControls) {
+        mobileControls.classList.remove('lg:hidden');
+        if (state.controlMode === 'mobile') {
+          mobileControls.classList.remove('hidden');
+          mobileControls.classList.add('flex');
+        } else {
+          mobileControls.classList.add('hidden');
+          mobileControls.classList.remove('flex');
+        }
+      }
+      if (notify) {
+        showBanner(`操作モード: ${state.controlMode === 'mobile' ? 'スマホ' : 'PC'}`, 'amber', true);
+      }
+    }
+
     function updateMouseWorldPos() {
       const w = canvas.width || window.innerWidth;
       const h = canvas.height || window.innerHeight;
@@ -2777,79 +3240,88 @@
       const cluster = document.getElementById('rightTouchCluster');
       if (!cluster || window.getComputedStyle(cluster).display === 'none') return false;
       const r = cluster.getBoundingClientRect();
-      const pad = 16;
-      return clientX >= r.left - pad && clientX <= r.right + pad && clientY >= r.top - pad && clientY <= r.bottom + pad;
+      return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
     }
 
-    window.addEventListener('resize', resizeCanvas);
+    function updateMapSpotInfo(spot) {
+      const nameEl = document.getElementById('mapSpotName');
+      const badgeEl = document.getElementById('mapSpotBadge');
+      const descEl = document.getElementById('mapSpotDesc');
+      if (!nameEl || !badgeEl || !descEl) return;
 
-    window.addEventListener('keydown', e => {
-      if (e.code === 'Tab') {
-        e.preventDefault();
-        if (state.mode === 'playing') toggleUiVisibility();
+      if (!spot) {
+        nameEl.textContent = 'マップ上の店舗をタップ/クリック';
+        badgeEl.textContent = 'INFO';
+        descEl.textContent = '武器屋・闇市場・病院・塗装屋のマーカーを選ぶと、お店の説明と利用できるサービスが表示されます。';
         return;
       }
-      if (e.code === 'KeyH' && !state.player.inVehicle && state.mode === 'playing') {
-        toggleUiVisibility();
-        return;
-      }
-      state.keys[e.code] = true;
-      if (e.code === 'Digit1') selectWeapon(0);
-      if (e.code === 'Digit2') selectWeapon(1);
-      if (e.code === 'Digit3') selectWeapon(2);
-      if (e.code === 'Digit4') selectWeapon(3);
-      if (e.code === 'Digit5') selectWeapon(4);
-      if (e.code === 'KeyF' || e.code === 'Enter') handleInteractKey();
-      if (e.code === 'Escape' && state.mode === 'shop') closeShopModal();
-      if (e.code === 'KeyH' && state.player.inVehicle) sound.playHorn();
-    });
 
-    window.addEventListener('keyup', e => {
-      state.keys[e.code] = false;
-    });
+      const typeLabels = {
+        shop: '武器屋・商店',
+        hospital: '病院',
+        garage: '塗装屋・ガレージ'
+      };
+      const distMeters = Math.round(Math.hypot(spot.x - state.player.x, spot.y - state.player.y) / 16);
+      nameEl.textContent = spot.name;
+      badgeEl.textContent = `${typeLabels[spot.type] || '施設'} / 約${distMeters}m`;
+      descEl.textContent = `${spot.desc}（南側の「入口」に触れると購入・利用可能）`;
+    }
 
-    window.addEventListener('wheel', e => {
-      if (state.mode !== 'playing') return;
-      const dir = e.deltaY > 0 ? 1 : -1;
-      const next = (state.player.weaponIndex + dir + WEAPONS.length) % WEAPONS.length;
-      selectWeapon(next);
-    });
+    function findMapSpotAtCanvasPos(clientX, clientY) {
+      const rect = fullMapCanvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const cx = ((clientX - rect.left) / rect.width) * fullMapCanvas.width;
+      const cy = ((clientY - rect.top) / rect.height) * fullMapCanvas.height;
+      const scale = fullMapCanvas.width / WORLD_SIZE;
 
-    canvas.addEventListener('mousemove', e => {
-      const rect = canvas.getBoundingClientRect();
-      state.mouse.x = e.clientX - rect.left;
-      state.mouse.y = e.clientY - rect.top;
-      state.mouse.moved = true;
-      updateMouseWorldPos();
-    });
-
-    canvas.addEventListener('pointerdown', e => {
-      if (e.button === 0 && state.mode === 'playing') {
-        sound.init();
-        const rect = canvas.getBoundingClientRect();
-        const px = e.clientX - rect.left;
-        const py = e.clientY - rect.top;
-
-        if (e.pointerType === 'touch') {
-          if (px < rect.width * 0.5 || isTouchInsideRightCluster(e.clientX, e.clientY)) {
-            return;
-          }
-          state.aimSlide.active = true;
-          state.aimSlide.pointerId = e.pointerId;
-          state.aimSlide.lastX = px;
-          state.aimSlide.lastY = py;
-          state.mouse.moved = false;
-          state.mouse.down = true;
-          firePlayerWeapon();
-          return;
+      let closest = null;
+      let bestDist = 26;
+      for (const spot of MAP_SPOTS) {
+        const d = Math.hypot(cx - spot.x * scale, cy - spot.y * scale);
+        if (d <= bestDist) {
+          bestDist = d;
+          closest = spot;
         }
+      }
+      return closest;
+    }
 
-        state.mouse.x = px;
-        state.mouse.y = py;
-        state.mouse.moved = true;
-        updateMouseWorldPos();
-        state.mouse.down = true;
-        firePlayerWeapon();
+    function openFullMap() {
+      if (state.mode !== 'playing') return;
+      state.mode = 'map';
+      state.mouse.down = false;
+      const initialSpot = MAP_SPOTS.find(s => s.id === state.selectedMapSpotId) || null;
+      updateMapSpotInfo(initialSpot);
+      renderFullMap();
+      const modal = document.getElementById('fullMapModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFullMap() {
+      if (state.mode !== 'map') return;
+      state.mode = 'playing';
+      const modal = document.getElementById('fullMapModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    fullMapCanvas.addEventListener('click', e => {
+      const spot = findMapSpotAtCanvasPos(e.clientX, e.clientY);
+      if (spot) {
+        state.selectedMapSpotId = spot.id;
+        updateMapSpotInfo(spot);
+        renderFullMap();
+      }
+    });
+
+    fullMapCanvas.addEventListener('mousemove', e => {
+      const spot = findMapSpotAtCanvasPos(e.clientX, e.clientY);
+      fullMapCanvas.style.cursor = spot ? 'pointer' : 'default';
+      if (spot && state.selectedMapSpotId !== spot.id) {
+        state.selectedMapSpotId = spot.id;
+        updateMapSpotInfo(spot);
+        renderFullMap();
       }
     });
 
@@ -2908,6 +3380,17 @@
       document.getElementById('styleToggleText').textContent = state.player.sunglasses ? 'グラサン' : '素顔';
     });
 
+    document.getElementById('armorToggleBtn').addEventListener('click', () => {
+      state.player.armorEnabled = !state.player.armorEnabled;
+      updateHUD();
+      showBanner(`アーマー: ${state.player.armorEnabled ? 'ON (装着)' : 'OFF (解除)'}`, state.player.armorEnabled ? 'emerald' : 'amber');
+    });
+
+    document.getElementById('controlModeBtn').addEventListener('click', () => {
+      const nextMode = state.controlMode === 'mobile' ? 'pc' : 'mobile';
+      applyControlMode(nextMode, true);
+    });
+
     document.getElementById('muteBtn').addEventListener('click', () => {
       sound.init();
       const muted = sound.toggleMute();
@@ -2923,6 +3406,8 @@
     });
 
     document.getElementById('closeShopBtn').addEventListener('click', closeShopModal);
+    document.getElementById('openMapBtn').addEventListener('click', openFullMap);
+    document.getElementById('closeMapBtn').addEventListener('click', closeFullMap);
 
     document.getElementById('startGameBtn').addEventListener('click', () => {
       sound.init();
@@ -2939,23 +3424,133 @@
     // 移動ジョイスティック
     const joyZone = document.getElementById('joystickZone');
     const joyKnob = document.getElementById('joystickKnob');
+    const joyOrigin = { x: 0, y: 0, active: false };
+    const aimJoyZone = document.getElementById('aimJoystickZone');
+    const aimJoyKnob = document.getElementById('aimJoystickKnob');
+    const aimOrigin = { x: 0, y: 0, active: false };
+
+    function updateMoveStick(clientX, clientY, originX, originY) {
+      const maxR = 40;
+      let dx = clientX - originX;
+      let dy = clientY - originY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      if (joyKnob) {
+        joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      }
+      state.joystick.active = true;
+      state.joystick.dx = dx / maxR;
+      state.joystick.dy = dy / maxR;
+    }
+
+    function updateAimStick(clientX, clientY, originX, originY) {
+      const maxR = 40;
+      let dx = clientX - originX;
+      let dy = clientY - originY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      if (aimJoyKnob) {
+        aimJoyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      }
+      state.aimStick.active = true;
+      state.aimStick.dx = dx / maxR;
+      state.aimStick.dy = dy / maxR;
+      state.mouse.moved = false;
+
+      const deadZone = maxR * 0.18;
+      if (dist > deadZone) {
+        state.aimAngle = Math.atan2(dy, dx);
+        state.player.angle = state.aimAngle;
+      }
+      if (dist > maxR * 0.45 && state.mode === 'playing') {
+        const w = WEAPONS[state.player.weaponIndex];
+        if (!w || w.unarmed || state.player.weaponIndex === 0) {
+          state.mouse.down = false;
+          return;
+        }
+        state.mouse.down = true;
+        firePlayerWeapon();
+      }
+    }
+
+    function isInteractiveUiTouch(target) {
+      return !!(target && target.closest && target.closest('button, #actionPrompt, #nearbyShopPanel, #shopModal, #fullMapModal, #titleScreen, #wastedScreen'));
+    }
+
+    // 画面左半分ならどこでも移動スティック、右半分ならどこでも照準スティックとして反応
+    canvas.addEventListener('touchstart', e => {
+      if (state.mode !== 'playing' || state.controlMode !== 'mobile') return;
+      if (isInteractiveUiTouch(e.target)) return;
+      e.preventDefault();
+      sound.init();
+
+      const rect = canvas.getBoundingClientRect();
+      const midX = rect.left + rect.width * 0.5;
+
+      for (const t of Array.from(e.changedTouches)) {
+        if (t.clientX < midX && state.joystick.pointerId === null) {
+          state.joystick.pointerId = t.identifier;
+          joyOrigin.x = t.clientX;
+          joyOrigin.y = t.clientY;
+          joyOrigin.active = true;
+          updateMoveStick(t.clientX, t.clientY, joyOrigin.x, joyOrigin.y);
+        } else if (t.clientX >= midX && state.aimStick.pointerId === null) {
+          state.aimStick.pointerId = t.identifier;
+          aimOrigin.x = t.clientX;
+          aimOrigin.y = t.clientY;
+          aimOrigin.active = true;
+          updateAimStick(t.clientX, t.clientY, aimOrigin.x, aimOrigin.y);
+        }
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', e => {
+      if (state.mode !== 'playing' || state.controlMode !== 'mobile') return;
+      e.preventDefault();
+
+      for (const t of Array.from(e.changedTouches)) {
+        if (t.identifier === state.joystick.pointerId && joyOrigin.active) {
+          updateMoveStick(t.clientX, t.clientY, joyOrigin.x, joyOrigin.y);
+        } else if (t.identifier === state.aimStick.pointerId && aimOrigin.active) {
+          updateAimStick(t.clientX, t.clientY, aimOrigin.x, aimOrigin.y);
+        }
+      }
+    }, { passive: false });
+
+    const releaseCanvasTouches = e => {
+      for (const t of Array.from(e.changedTouches)) {
+        if (t.identifier === state.joystick.pointerId) {
+          state.joystick.active = false;
+          state.joystick.pointerId = null;
+          state.joystick.dx = 0;
+          state.joystick.dy = 0;
+          joyOrigin.active = false;
+          if (joyKnob) joyKnob.style.transform = 'translate(-50%, -50%)';
+        }
+        if (t.identifier === state.aimStick.pointerId) {
+          state.aimStick.active = false;
+          state.aimStick.pointerId = null;
+          state.aimStick.dx = 0;
+          state.aimStick.dy = 0;
+          aimOrigin.active = false;
+          state.mouse.down = false;
+          if (aimJoyKnob) aimJoyKnob.style.transform = 'translate(-50%, -50%)';
+        }
+      }
+    };
+    canvas.addEventListener('touchend', releaseCanvasTouches, { passive: false });
+    canvas.addEventListener('touchcancel', releaseCanvasTouches, { passive: false });
+
     if (joyZone) {
       const handleJoy = (touch) => {
         const rect = joyZone.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const maxR = rect.width / 2 - 16;
-        let dx = touch.clientX - cx;
-        let dy = touch.clientY - cy;
-        const dist = Math.hypot(dx, dy);
-        if (dist > maxR) {
-          dx = (dx / dist) * maxR;
-          dy = (dy / dist) * maxR;
-        }
-        joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-        state.joystick.active = true;
-        state.joystick.dx = dx / maxR;
-        state.joystick.dy = dy / maxR;
+        updateMoveStick(touch.clientX, touch.clientY, rect.left + rect.width / 2, rect.top + rect.height / 2);
       };
       joyZone.addEventListener('touchstart', e => {
         e.preventDefault();
@@ -2964,6 +3559,7 @@
         const t = e.changedTouches[0] || e.touches[0];
         if (t) {
           state.joystick.pointerId = t.identifier;
+          joyOrigin.active = false;
           handleJoy(t);
         }
       }, { passive: false });
@@ -2980,6 +3576,7 @@
         state.joystick.pointerId = null;
         state.joystick.dx = 0;
         state.joystick.dy = 0;
+        joyOrigin.active = false;
         joyKnob.style.transform = 'translate(-50%, -50%)';
       };
       joyZone.addEventListener('touchend', releaseJoy, { passive: false });
@@ -2987,36 +3584,10 @@
     }
 
     // 照準スティック
-    const aimJoyZone = document.getElementById('aimJoystickZone');
-    const aimJoyKnob = document.getElementById('aimJoystickKnob');
     if (aimJoyZone) {
       const handleAimJoy = (touch) => {
         const rect = aimJoyZone.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const maxR = rect.width / 2 - 16;
-        let dx = touch.clientX - cx;
-        let dy = touch.clientY - cy;
-        const dist = Math.hypot(dx, dy);
-        if (dist > maxR) {
-          dx = (dx / dist) * maxR;
-          dy = (dy / dist) * maxR;
-        }
-        aimJoyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-        state.aimStick.active = true;
-        state.aimStick.dx = dx / maxR;
-        state.aimStick.dy = dy / maxR;
-        state.mouse.moved = false;
-
-        const deadZone = maxR * 0.18;
-        if (dist > deadZone) {
-          state.aimAngle = Math.atan2(dy, dx);
-          state.player.angle = state.aimAngle;
-        }
-        if (dist > maxR * 0.45 && state.mode === 'playing') {
-          state.mouse.down = true;
-          firePlayerWeapon();
-        }
+        updateAimStick(touch.clientX, touch.clientY, rect.left + rect.width / 2, rect.top + rect.height / 2);
       };
 
       aimJoyZone.addEventListener('touchstart', e => {
@@ -3026,6 +3597,7 @@
         const t = e.changedTouches[0] || e.touches[0];
         if (t) {
           state.aimStick.pointerId = t.identifier;
+          aimOrigin.active = false;
           handleAimJoy(t);
         }
       }, { passive: false });
@@ -3044,6 +3616,7 @@
         state.aimStick.pointerId = null;
         state.aimStick.dx = 0;
         state.aimStick.dy = 0;
+        aimOrigin.active = false;
         state.mouse.down = false;
         aimJoyKnob.style.transform = 'translate(-50%, -50%)';
       };
@@ -3082,6 +3655,11 @@
         e.preventDefault();
         e.stopPropagation();
         sound.init();
+        const w = WEAPONS[state.player.weaponIndex];
+        if (!w || w.unarmed || state.player.weaponIndex === 0) {
+          state.mouse.down = false;
+          return;
+        }
         state.mouse.down = true;
         firePlayerWeapon();
       }, { passive: false });
@@ -3103,7 +3681,10 @@
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      if (state.mode === 'playing' && state.mouse.down && state.player.attackCooldown <= 0) {
+      const activeWeapon = WEAPONS[state.player.weaponIndex];
+      if (activeWeapon?.unarmed || state.player.weaponIndex === 0) {
+        state.mouse.down = false;
+      } else if (state.mode === 'playing' && state.mouse.down && state.player.attackCooldown <= 0) {
         firePlayerWeapon();
       }
 
@@ -3121,6 +3702,7 @@
       generateCityLayout();
       initWorldEntities();
       renderTitlePreview();
+      applyControlMode(state.controlMode, false);
       updateHUD();
       requestAnimationFrame(gameLoop);
     };
